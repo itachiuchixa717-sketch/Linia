@@ -116,7 +116,9 @@ export function phoneBridge({port=4177,choose,planTurn}={}){
     if(current)throw Error('Завершите предыдущий сеанс')
     if(testCase&&(!test||!Array.isArray(testCase.steps)||testCase.steps.length<1||testCase.steps.length>12||
       testCase.steps.some(text=>typeof text!=='string'||!text.trim()||text.length>500)||typeof testCase.onFrame!=='function'||
-      (testCase.render!=null&&typeof testCase.render!=='function')))
+      (testCase.render!=null&&typeof testCase.render!=='function')||
+      (testCase.clientAudio!=null&&(!Array.isArray(testCase.clientAudio)||testCase.clientAudio.length!==testCase.steps.length||
+      testCase.clientAudio.some(a=>!Buffer.isBuffer(a)||!a.length||a.length%2||a.length>320000)))))
       throw Error('Неверные параметры учебного сценария')
     const testWire=testCase?[]:null
     let testAnswer=0
@@ -514,7 +516,7 @@ export function phoneBridge({port=4177,choose,planTurn}={}){
         const alternatives=['Как включить уведомления?','Ничего не изменилось.','В браузере на компьютере.','Теперь всё работает.']
         for(const [i,text] of requests.entries()){
           if(current!==call)return
-          const sample=liveStudio?await clientVoice(text):await speakPcm(text)
+          const sample=testCase?.clientAudio?.[i]??(liveStudio?await clientVoice(text):await speakPcm(text))
           samples.push(sample)
           if(liveStudio&&!testCase)rephrases.set(sample,alternatives[i])
         }
