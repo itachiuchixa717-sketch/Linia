@@ -92,3 +92,26 @@ test('negative or disputed statement is neither flipped into success nor used as
   const prior=[{user:true,text:'На планшете не загружается страница.'}]
   assert.ok(clarifyUncertainNetwork('На планшете не грузится, потом нормально не расслышал.', {uncertain:true},prior))
 })
+
+
+test('one reported failing device does not imply a second device',()=>{
+  const plan=planNetworkTurn('Портал не загружается на планшете.')
+  assert.equal(plan.network.intent,'single-network')
+  assert.equal(plan.network.affected,'tablet')
+  assert.equal(plan.network.net,null)
+  assert.doesNotMatch(plan.answer,/оба|другое устройство|второе/iu)
+  assert.match(plan.answer,/подключ/iu)
+})
+test('follow the affected device across networks instead of an earlier device with unknown connectivity',()=>{
+  const before=history('Сайт не загружается на компьютере.', 'На планшете сайт открывается через мобильную сеть.')
+  const changed='Переключил планшет на домашний Wi-Fi. Сайт теперь не загружается.'
+  const plan=planNetworkTurn(changed,before)
+  assert.equal(plan.network.intent,'other-sites')
+  assert.equal(plan.network.affected,'tablet')
+  assert.equal(plan.network.net,'wifi')
+  assert.equal(plan.network.facts.devices.computer.network,null)
+  const next=planNetworkTurn('Другие сайты на домашнем Wi-Fi открываются.',[...before,{user:true,text:changed}])
+  assert.equal(next.network.intent,'site-error')
+  assert.doesNotMatch(next.answer,/роутер|провайдер|точно/iu)
+  assert.equal(next.status,undefined)
+})

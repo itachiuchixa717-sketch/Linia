@@ -177,10 +177,11 @@ function decide(facts) {
   const working = current.filter(x => x.result === 'works')
   const sameFailures = failed.find(a => a.network && failed.some(b => a.device !== b.device && a.network === b.network))
   const sameContrast = failed.find(a => a.network && working.some(b => a.device !== b.device && a.network === b.network))
-  const crossNetwork = facts.observations.some(a => a.network && facts.observations.some(b =>
-    a.device === b.device && b.network && a.network !== b.network && a.result !== b.result))
-  const net = sameFailures?.network ?? sameContrast?.network ?? failed[0]?.network ?? facts.net
-  const affected = sameContrast?.device ?? failed[0]?.device ?? facts.focus
+  // A working result on a different network is proof of contrast only on this same device.
+  const failedAfterSwitch = failed.find(a => a.network && facts.observations.some(b =>
+    a.device === b.device && b.network && a.network !== b.network && b.result === 'works'))
+  const net = sameFailures?.network ?? sameContrast?.network ?? failedAfterSwitch?.network ?? failed[0]?.network ?? facts.net
+  const affected = sameContrast?.device ?? failedAfterSwitch?.device ?? failed[0]?.device ?? facts.focus
   if (facts.correctionPending) return { intent:'clarify-correction', net, affected }
   if (facts.browser?.result === 'works' && facts.browser.device && failed.some(x => x.device === facts.browser.device &&
       (!facts.browser.network || x.network === facts.browser.network))) {
@@ -189,7 +190,7 @@ function decide(facts) {
   if (sameContrast) {
     return { intent:facts.browser?.result === 'fails' ? 'device-error' : 'other-browser', net, affected }
   }
-  if (sameFailures || crossNetwork && failed[0]?.network) {
+  if (sameFailures || failedAfterSwitch) {
     const other = facts.otherSites[net]
     return { intent:other === 'fails' ? 'network-general' : other === 'works' ?
       (facts.errorKnown ? 'site-cross-network' : 'site-error') : 'other-sites', net, affected }
@@ -206,7 +207,9 @@ function decide(facts) {
     if (!pair.network || !failed[0].network) return { intent:'which-network', net, affected }
     return { intent:'match-networks', net, affected }
   }
-  if (failed.length === 1 && failed[0].network && ids.length <= 1) return { intent:'other-sites', net, affected }
+  if (failed.length === 1 && ids.length === 1) {
+    return { intent:failed[0].network ? 'other-sites' : 'single-network', net, affected }
+  }
   return { intent:facts.unresolvedScope || failed.length === 0 ? 'location' : 'which-network', net, affected }
 }
 
@@ -225,6 +228,7 @@ function compose({intent,net,affected}) {
     'site-cross-network':'Другие сайты открываются. Та же ошибка появляется, если открыть этот адрес через другую сеть?',
     'confirm-current':`После переключения на устройстве «${device}» нужный сайт в ${area} открывается?`,
     'compare-on-wifi':'Сейчас у телефона мобильный интернет. Если подключить его к тому же Wi‑Fi, что и первое устройство, этот сайт откроется?',
+    'single-network':'Как подключено это устройство: через Wi-Fi, через мобильную сеть или по кабелю?',
     'which-network':'Оба устройства подключены к одной сети Wi‑Fi или одно использует другое подключение?',
     'match-networks':'Можно проверить этот же сайт на обоих устройствах через одно и то же подключение?',
     'location':'На каком устройстве и при каком подключении сайт не открывается?',
