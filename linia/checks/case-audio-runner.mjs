@@ -64,7 +64,7 @@ const bridge=phoneBridge({planTurn:p?(async(text,turns,{signal})=>{
   const source=generated?.network?.generation??(generated?.answer&&generated.answer!==base.answer?'generated':'structured-fallback')
   planResults.push({source,reason:generated?.network?.reason})
   return generated?.answer?generated:base
-}):undefined})
+}):null})
 const absolute=resolve(destination)
 await mkdir(absolute,{recursive:false})
 let expired=false, timer, startFailed=false

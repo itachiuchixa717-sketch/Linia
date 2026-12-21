@@ -4,6 +4,7 @@ import {execFile} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 import {recognizer} from './voice.mjs'
 import {narrate} from './narrate.mjs'
+import {planNetworkTurn} from './network-dialogue.mjs'
 import {turnListener,dialogueParts} from './public/engine.mjs'
 import {plan,reserve,parseBook,supportExamples,supportFeedback,classifyTicket,resolveDiagnosis,refineReply,hearingCheck,speechParts,speechQueue} from './public/engine.mjs'
 
@@ -95,7 +96,7 @@ export function speakPcm(text,male=false){
     task.stdin.end(text,'utf8')
   })
 }
-export function phoneBridge({port=4177,choose,planTurn}={}){
+export function phoneBridge({port=4177,choose,planTurn=planNetworkTurn}={}){
   let current=null,last=null,preview,previewExpiry
   function clearDemo(){
     clearTimeout(previewExpiry)

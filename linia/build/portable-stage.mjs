@@ -9,7 +9,7 @@ const git = (repo, args, encoding) => execFileSync('git', ['-C', repo, ...args],
   { encoding, maxBuffer: 8 * 1024 * 1024, windowsHide: true })
 export const portableFiles = Object.freeze([
   'README.md', 'direct.py', 'dispatch.mjs', 'lab.mjs', 'lab_bridge.py', 'narrate.mjs',
-  'narrate.py', 'phone.mjs', 'qwen.mjs', 'router.mjs', 'semantic.mjs', 'semantic.py',
+  'narrate.py', 'network-dialogue.mjs', 'phone.mjs', 'qwen.mjs', 'router.mjs', 'semantic.mjs', 'semantic.py',
   'server.mjs', 'tone.py', 'voice.mjs', 'voice.py', 'Линия.html', 'Подключение.md',
   'public/addons.mjs', 'public/app.mjs', 'public/capture.mjs', 'public/demo.html',
   'public/demo.mjs', 'public/engine.mjs', 'public/index.html', 'public/style.css',
