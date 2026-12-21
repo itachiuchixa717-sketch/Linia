@@ -1,5 +1,6 @@
-import {existsSync,statSync} from 'node:fs'
-import {join} from 'node:path'
+import {existsSync,realpathSync,statSync} from 'node:fs'
+import {dirname,join} from 'node:path'
+import {homedir} from 'node:os'
 import {execFile,fork,spawn} from 'node:child_process'
 import {createServer} from 'node:net'
 import {randomBytes} from 'node:crypto'
@@ -22,12 +23,29 @@ export const localOptions=()=>existsSync(engine)?catalogue.filter(([,file,size])
 export const localModel=localOptions().at(-1)||compactModel
 export const installedQwen=()=>localOptions().length>0
 
+function installedScope(name){
+  if(process.platform!=='win32'||name!==compactModel)throw Error('Разрешена только компактная локальная модель Windows')
+  const root=join(homedir(),'AppData','Local','LiniaLab')
+  if(!/^[A-Za-z]:/.test(root))throw Error('Разрешён только локальный диск')
+  const binary=join(root,'llama-b13468','llama-server.exe')
+  const weights=join(root,'qwen-local',catalogue[0][1])
+  // Do not accept arbitrary paths, UNC paths, model replacements through junctions, or an unexpected file type/size.
+  for(const path of [root,dirname(binary),dirname(weights),binary,weights]){
+    if(realpathSync(path).toLowerCase()!==path.toLowerCase())throw Error('Путь модели через переадресацию запрещён')
+  }
+  if(!statSync(binary).isFile()||!statSync(weights).isFile()||statSync(weights).size!==catalogue[0][2])
+    throw Error('Проверенные файлы модели отсутствуют')
+  return {binary,weights}
+}
+
 // The desktop launcher can forcibly terminate Node. Keep the native process
 // in a small IPC supervisor, which also exits when its parent disconnects.
 if(process.argv[2]==='--linia-model'&&process.send){
   const [name,file]=catalogue[Number(process.argv[3])]||[]
-  if(!file||!localOptions().includes(name))process.exit(1)
-  const weights=join(lab,'qwen-local',file)
+  const cpuOnly=process.argv.includes('--cpu-only')
+  const useInstalledModel=cpuOnly&&process.argv.includes('--installed-lab')
+  if(!file||!useInstalledModel&&!localOptions().includes(name))process.exit(1)
+  const {binary,weights}=useInstalledModel?installedScope(name):{binary:engine,weights:join(lab,'qwen-local',file)}
   let server,stopping=false
   const stop=()=>{stopping=true;server?.kill();process.exit(0)}
   process.once('disconnect',stop)
@@ -52,7 +70,7 @@ if(process.argv[2]==='--linia-model'&&process.send){
     const args=['--host','127.0.0.1','--port',String(port),'--offline','--no-webui','--no-agent','--no-slots',
       '--model',weights,'--alias',alias,'--ctx-size','2048','--threads','4','--parallel','1','--batch-size','256','--ubatch-size','128',
       '--device',device,'--gpu-layers',device==='none'?'0':'99','--no-warmup','--log-disable']
-    const child=server=spawn(engine,args,{windowsHide:true,stdio:'ignore',env:{...env,LLAMA_API_KEY:key}})
+    const child=server=spawn(binary,args,{windowsHide:true,stdio:'ignore',env:{...env,LLAMA_API_KEY:key}})
     let exited=false
     const ended=()=>{exited=true;if(online&&!stopping)stop()}
     child.once('error',ended);child.once('exit',ended)
@@ -72,6 +90,7 @@ if(process.argv[2]==='--linia-model'&&process.send){
     return false
   }
   async function init(){
+    if(cpuOnly){if(!await launch('none'))stop();return}
     let gpu
     try{
       const {stdout,stderr}=await promisify(execFile)(engine,['--list-devices'],{env,windowsHide:true,timeout:6000})
@@ -82,11 +101,11 @@ if(process.argv[2]==='--linia-model'&&process.send){
   }
   init().catch(stop)
 }
-let supervisor,ready,idle,device='',busy=false,loaded=''
+let supervisor,ready,idle,device='',busy=false,loaded='',cpuMode=false,installedMode=false
 export function stopQwen(){
   clearTimeout(idle)
   if(supervisor?.connected)supervisor.disconnect()
-  supervisor=ready=undefined;device='';loaded=''
+  supervisor=ready=undefined;device='';loaded='';cpuMode=false;installedMode=false
 }
 process.once('exit',stopQwen)
 function standby(){
@@ -96,17 +115,18 @@ function standby(){
 }
 export const qwenState=()=>device?(device==='none'?'процессор':'NVIDIA · '+device):ready?'загрузка':'ожидание'
 export const runningModel=()=>loaded
-export async function warmQwen(name=localModel){
-  if(!localOptions().includes(name))throw Error('Файлы модели отсутствуют')
-  if(loaded&&loaded!==name){
+export async function warmQwen(name=localModel,{cpuOnly=false,useInstalledModel=false}={}){
+  if(useInstalledModel){if(!cpuOnly)throw Error('Требуется режим CPU');installedScope(name)}
+  else if(!localOptions().includes(name))throw Error('Файлы модели отсутствуют')
+  if(loaded&&(loaded!==name||cpuOnly&&!cpuMode||useInstalledModel!==installedMode)){
     if(busy)throw Error('Модель занята')
     stopQwen()
   }
   standby()
   if(!ready){
     ready=new Promise((ok,no)=>{
-      loaded=name
-      const child=supervisor=fork(new URL('./qwen.mjs',import.meta.url),['--linia-model',String(catalogue.findIndex(row=>row[0]===name))],{
+      loaded=name;cpuMode=cpuOnly;installedMode=useInstalledModel
+      const child=supervisor=fork(new URL('./qwen.mjs',import.meta.url),['--linia-model',String(catalogue.findIndex(row=>row[0]===name)),...(cpuOnly?['--cpu-only']:[]),...(useInstalledModel?['--installed-lab']:[])],{
         execArgv:[],windowsHide:true,stdio:['ignore','ignore','ignore','ipc']})
       const timer=setTimeout(()=>{if(child===supervisor)stopQwen();no(Error('Запуск модели затянулся'))},32000)
       const ended=()=>{clearTimeout(timer);if(child===supervisor)stopQwen();no(Error('Модель недоступна'))}
@@ -164,4 +184,34 @@ async function classify({url,key,alias},data,signal){
     const n=Number(value)
     const ids=Number.isInteger(n)&&n>=1&&n<=items.length?[n-1]:[]
     return {content:JSON.stringify({ids}),input:result.usage?.prompt_tokens,output:result.usage?.completion_tokens}
+}
+
+/** Bounded, opt-in free-text inference. The caller must provide only non-private structured summaries. */
+export async function localText(system,user,signal,name=compactModel,{cpuOnly=true,useInstalledModel=false}={}){
+  if(typeof system!=='string'||system.length<1||system.length>3200||
+     typeof user!=='string'||user.length<1||user.length>2000) throw Error('Размер запроса вне лимита')
+  signal?.throwIfAborted()
+  if(busy)throw Error('Модель занята')
+  const modelReady=warmQwen(name,{cpuOnly,useInstalledModel})
+  const waitSignal=signal||AbortSignal.timeout(10000)
+  let cancel
+  const cancelled=new Promise((_,no)=>{
+    cancel=()=>no(waitSignal.reason)
+    if(waitSignal.aborted) cancel()
+    else waitSignal.addEventListener('abort',cancel,{once:true})
+  })
+  busy=true
+  try{
+    const {url,key,alias,device}=await Promise.race([modelReady,cancelled])
+    waitSignal.throwIfAborted()
+    const r=await fetch(url+'/v1/chat/completions',{method:'POST',redirect:'error',signal:waitSignal,
+      headers:{authorization:'Bearer '+key,'Content-Type':'application/json'},
+      body:JSON.stringify({model:alias,temperature:0,max_tokens:64,stream:false,chat_template_kwargs:{enable_thinking:false},
+        messages:[{role:'system',content:system},{role:'user',content:user}]})})
+    if(!r.ok)throw Error('Локальная формулировка недоступна')
+    const result=await r.json()
+    const choice=result.choices?.[0]
+    if(choice?.finish_reason==='length'||typeof choice?.message?.content!=='string')throw Error('Формулировка не завершена')
+    return {text:choice.message.content,model:name,device,input:result.usage?.prompt_tokens,output:result.usage?.completion_tokens}
+  }finally{waitSignal.removeEventListener('abort',cancel);busy=false;standby()}
 }
