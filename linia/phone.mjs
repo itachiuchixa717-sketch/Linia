@@ -95,7 +95,7 @@ export function speakPcm(text,male=false){
     task.stdin.end(text,'utf8')
   })
 }
-export function phoneBridge({port=4177,choose}={}){
+export function phoneBridge({port=4177,choose,planTurn}={}){
   let current=null,last=null,preview,previewExpiry
   function clearDemo(){
     clearTimeout(previewExpiry)
@@ -112,8 +112,14 @@ export function phoneBridge({port=4177,choose}={}){
     if(!x)return {state:'Линия выключена',active:false}
     return {active:!!current,state:x.state,turns:x.turns,record:x.record,test:x.test,interruptions:x.interruptions,filters:x.filters}
   }
-  async function start({test=false,prepareDemo=false,previewId,book=[],light='',strong='',limit=0,mask=true,clips=[],semantic=false,outgoing,onEnd,pace=180,neural=false,speed=1,reference,prosody,until,shiftAudio,readyAudio,denoise=true,focus=false,fast=false}){
+  async function start({test=false,prepareDemo=false,testCase,previewId,book=[],light='',strong='',limit=0,mask=true,clips=[],semantic=false,outgoing,onEnd,pace=180,neural=false,speed=1,reference,prosody,until,shiftAudio,readyAudio,denoise=true,focus=false,fast=false}){
     if(current)throw Error('Завершите предыдущий сеанс')
+    if(testCase&&(!test||!Array.isArray(testCase.steps)||testCase.steps.length<1||testCase.steps.length>12||
+      testCase.steps.some(text=>typeof text!=='string'||!text.trim()||text.length>500)||typeof testCase.onFrame!=='function'||
+      (testCase.render!=null&&typeof testCase.render!=='function')))
+      throw Error('Неверные параметры учебного сценария')
+    const testWire=testCase?[]:null
+    let testAnswer=0
     clearDemo()
     // A verified synthetic reply may require another take on the CPU.
     const demoLimit=reference&&prosody?.engine==='direct'?150000:85000
@@ -188,6 +194,7 @@ export function phoneBridge({port=4177,choose}={}){
     const restored=cache.size
     let following=[],preparing,between=false
     function render(line){
+      if(testCase)return (testCase.render??speakPcm)(line).then(trimIntro)
       if(liveStudio)return narrate(line,speed,true,reference,prosody).then(trimIntro)
       if(cache.has(line))return cache.get(line)
       if(shiftAudio?.has(line))return Promise.resolve(shiftAudio.get(line))
@@ -280,11 +287,21 @@ export function phoneBridge({port=4177,choose}={}){
         call.machine=true
         return end('Вероятный автоответчик')
       }
-      const p=hearingCheck(text,recognition,turns)||(outgoing&&turns.length===1&&/^(нет|неудобно|нет спасибо)$/i.test(text)?
+      let p=hearingCheck(text,recognition,turns)||(outgoing&&turns.length===1&&/^(нет|неудобно|нет спасибо)$/i.test(text)?
         {route:'Сценарий',answer:'Понял, завершаю звонок. Всего доброго.',status:'Отказ',doNotCall:true}:
         outgoing&&turns.length===1&&/^(да|удобно|да удобно)$/i.test(text)?
-        {route:'Сценарий',answer:'Спасибо. Какой у вас вопрос?'}:
-        supportFeedback(text,turns,library)||plan(text,library,turns))
+        {route:'Сценарий',answer:'Спасибо. Какой у вас вопрос?'}:null)
+      if(!p&&planTurn){
+        const controller=pendingModel=new AbortController()
+        try{
+          p=await planTurn(text,turns.slice(),{signal:controller.signal})
+        }catch(error){
+          if(controller.signal.aborted)return
+          throw error
+        }finally{if(pendingModel===controller)pendingModel=null}
+        if(current!==call||serial!==generation)return
+      }
+      p ||=supportFeedback(text,turns,library)||plan(text,library,turns)
       if(p.doNotCall)doNotCall=true
       turns.push({user:true,text,uncertain:recognition.uncertain,confidence:recognition.confidence})
       let r=p
@@ -325,6 +342,7 @@ export function phoneBridge({port=4177,choose}={}){
       const pcm=ahead||(Buffer.isBuffer(first)?first:await render(first))
       if(current!==call||serial!==generation)return
       turns.push({...r,text:line,solution,askedResult:line!==r.answer,recorded:!!clip,decisionMs,voiceSource,overlapped:!!ahead,voiceMs:Math.round(performance.now()-decided)})
+      if(testCase)testAnswer++
       replyStarted=began
       wordEnded=lastWord
       if(lastWord!==null)turns.at(-1).recognitionMs=Math.max(0,Math.round(began-lastWord))
@@ -450,6 +468,10 @@ export function phoneBridge({port=4177,choose}={}){
             }
             offset+=320
           }
+          if(testWire){
+            if(testWire.length>=256)return end('Учебный клиент отстаёт')
+            testWire.push(playing&&!listener.paused?testAnswer:0)
+          }
           s.write(packet(16,frame))
           if(playing&&offset>=playing.length){
             playing=null
@@ -487,14 +509,14 @@ export function phoneBridge({port=4177,choose}={}){
         const samples=[],rephrases=new Map()
         const caller=reference?.startsWith('studio:male:')?'studio:female:108':'studio:male:42'
         const clientVoice=text=>narrate(text,1,true,caller,{engine:'direct',quick:true,style:'adaptive',fresh:true})
-        const requests=liveStudio?['Не приходят уведомления.','Нет, не помогло.','У меня в браузере.','Помогло.']:
-          ['Как включить уведомления?','Не помогло','В браузере','Помогло']
+        const requests=testCase?.steps??(liveStudio?['Не приходят уведомления.','Нет, не помогло.','У меня в браузере.','Помогло.']:
+          ['Как включить уведомления?','Не помогло','В браузере','Помогло'])
         const alternatives=['Как включить уведомления?','Ничего не изменилось.','В браузере на компьютере.','Теперь всё работает.']
         for(const [i,text] of requests.entries()){
           if(current!==call)return
           const sample=liveStudio?await clientVoice(text):await speakPcm(text)
           samples.push(sample)
-          if(liveStudio)rephrases.set(sample,alternatives[i])
+          if(liveStudio&&!testCase)rephrases.set(sample,alternatives[i])
         }
         if(current!==call)return
         client=createConnection({host,port:server.address().port})
@@ -504,10 +526,11 @@ export function phoneBridge({port=4177,choose}={}){
         const send=unpack((type,replyFrame)=>{
           if(type!==16||current!==call)return
           frames++
-          let block=quiet
+          let block=quiet, clientTurn=0
+          const outputTurn=testWire?testWire.shift()??0:0
           // A simulated caller can rephrase without bypassing speech recognition.
           // Do not advance to "помогло" if a previous reply was never heard.
-          if(!waitingForRepeat&&stage>0&&pos===0&&playedReplies===stage&&turns.at(-1)?.connection){
+          if(!testCase&&!waitingForRepeat&&stage>0&&pos===0&&playedReplies===stage&&turns.at(-1)?.connection){
             if(++repeatCount>2)return end('Проверка прервана. Речь не удалось разобрать.')
             const last=samples[stage-1],retry=rephrases.get(last)
             samples.splice(stage,0,last)
@@ -521,7 +544,9 @@ export function phoneBridge({port=4177,choose}={}){
               }).catch(()=>end('Не удалось озвучить уточнение клиента'))
             }
           }
-          if(!waitingForRepeat&&stage<samples.length&&(stage===0?frames>75:playedReplies>=stage)){
+          const readyForFirst=testCase?frames>5&&!playing&&!between:frames>75
+          if(!waitingForRepeat&&stage<samples.length&&(stage===0?readyForFirst:playedReplies>=stage)){
+            clientTurn=stage+1
             block=Buffer.alloc(320)
             samples[stage].copy(block,0,pos,pos+320);pos+=320
             if(pos>=samples[stage].length){stage++;pos=0}
@@ -533,6 +558,11 @@ export function phoneBridge({port=4177,choose}={}){
               mix.writeInt16LE(Math.max(-32768,Math.min(32767,sample)),i)
             }
             framesForPreview.push(mix)
+          }
+          if(testCase){
+            try{testCase.onFrame({input:block,output:replyFrame,clientTurn,outputTurn,at:performance.now()})}
+            catch{return end('Не удалось записать учебную звуковую петлю')}
+            if(stage===samples.length&&playedReplies>=stage)return end('Разговор завершён')
           }
           client.write(packet(16,block))
         })
