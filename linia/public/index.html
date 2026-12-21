@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Линия · Учебная CRM</title>
+<link rel="stylesheet" href="/style.css"><script type="module" src="/app.mjs"></script>
+</head><body>
+<div class="wrap" id="bootNotice" role="status"><p>Загружаю «Линию»… Если сообщение осталось после обновления, закройте окно, выберите «Остановить сервер и выйти» через значок у часов и снова откройте «Линию».</p></div>
+<header><div class="wrap bar">
+<div class="brand"><svg viewBox="0 0 36 36" width="36" height="36"><rect width="36" height="36" rx="11" fill="#087768"/><path d="M8 16v4m5-9v14m5-19v24m5-17v10m5-7v4" stroke="white" stroke-width="2.6" stroke-linecap="round"/></svg>Линия</div>
+<nav><button data-tab="desk">Рабочее место</button><button data-tab="book">Библиотека</button><button data-tab="models">Голос и модели</button><button data-tab="connect">Подключение</button><button data-tab="log">Журнал</button><button data-tab="plugins">Модули</button><button data-tab="shift">Автосмена</button></nav>
+<button data-tab="pilot" class="badge">IT-пилот</button>
+<button id="lineAlert" class="danger" hidden>Остановить очередь</button>
+</div></header>
+<main class="wrap">
+<section id="desk">
+<div class="title"><div><h1>Тестовый звонок</h1><p>Вы в роли клиента. Звонок проходит в этой вкладке.</p></div>
+<div class="row"><label class="row"><input type="checkbox" id="support">IT-поддержка</label><button id="miss">Недозвон</button><button class="primary" id="start">Начать разговор</button></div></div>
+<details id="stationPanel" hidden><summary>Рабочее место CRM · раздельный звук</summary>
+<p>Для тестовой телефонии с двумя независимыми аудиоканалами. В CRM выберите динамик канала A и микрофон канала B. Здесь выберите вход A и выход B. Используйте отдельные виртуальные кабели. Устройства выбираются на время работы окна.</p>
+<button id="stationDevices">Показать аудиоустройства</button>
+<div class="halves"><label>Вход A · слышать клиента<select id="stationIn"><option value="">Не выбран</option></select></label>
+<label>Выход B · отвечать клиенту<select id="stationOut"><option value="">Не выбран</option></select></label></div>
+<label class="row"><input type="checkbox" id="stationOn">При запуске разговора подключить выбранные каналы и произнести приветствие</label>
+<small>Только для согласованной тестовой линии. Вызов принимает и завершает телефония. Автоматического набора нет.</small>
+<p role="status" id="stationInfo">Обычный режим. Устройства не подключены.</p></details>
+<div id="preparePanel" class="row between" hidden><div><b>Голос перед разговором</b>
+<p>До 80 фрагментов из первых 32 тем. Подготовленные ответы методички сохраняются в браузере вместе с голосом. При смене профиля их нужно подготовить заново.</p>
+<button type="button" id="clearPrepared">Очистить подготовленные ответы</button>
+<small role="status" id="prepareCount"></small></div><button id="prepareSpeech">Подготовить голос</button></div>
+<div class="grid">
+<article class="conversation">
+<div class="hero"><div><small id="state">Готов к разговору</small><h2>Виртуальный оператор</h2><span id="mode">По методичке</span></div><div id="wave"></div><strong id="clock">00:00</strong></div>
+<div class="row sub"><b>Диалог</b><small id="tokens">0 токенов</small><button id="holdStation" hidden>Пауза звука</button><button id="interrupt" disabled>Прервать речь</button></div>
+<div id="messages" role="log"></div>
+<div class="composer"><div id="chips"></div>
+<form id="send"><button id="mic" type="button" disabled>Микрофон</button><input id="line" aria-label="Реплика клиента" maxlength="1000" placeholder="Напишите от лица клиента…" required disabled><button class="primary" id="submit" disabled aria-label="Отправить">↑</button></form>
+<small id="hint">Для голосовой проверки подключите наушники.</small></div>
+</article>
+<aside>
+<article class="stack"><div class="row between"><h2>Карточка клиента</h2><button id="new">+ Новая</button></div>
+<label>Контакт<select id="contact"></select></label>
+<label>Имя или псевдоним<input id="name" maxlength="80"></label>
+<label>Примечание<textarea id="note" rows="2" maxlength="1200" placeholder="Контекст обращения"></textarea></label>
+<label>Итог<select id="status"><option>Без результата</option><option>В работе</option><option>Успех</option><option>Отказ</option><option>Перезвонить</option><option>Недозвон</option></select></label>
+<label>Комментарий<textarea id="summary" rows="3" maxlength="2000" placeholder="Появится по ходу разговора"></textarea></label>
+<button id="keepOpen">Завершить и оставить в работе</button>
+<button id="save" class="primary">Сохранить карточку</button>
+<small>Только учебные данные. Карточки и история хранятся в этом браузере.</small></article>
+</aside></div></section>
+<section id="pilot" hidden>
+<div class="title"><div><h1>Пилот IT-поддержки</h1><p>Учебные обращения с рабочего места. Сценарии автосмены исключены.</p></div>
+<div class="row"><button id="report">Скачать отчёт</button><button class="primary" id="trySupport">Начать тест</button></div></div>
+<div id="kpi" class="stats"></div>
+<div class="grid">
+<article class="stack"><div class="row between"><h2>Обращения</h2><label class="row"><input id="onlyOpen" type="checkbox">Только открытые</label></div>
+<div id="tickets"></div></article>
+<aside class="stack">
+<article class="stack"><h2>Расходы за весь пилот</h2>
+<label>Сумма всех расходов, ₽<input id="spend" type="number" min="0" max="1000000000" step="0.01" placeholder="Укажите фактические расходы"></label>
+<small>Включите связь, модели и поддержку. Это ручной расчёт по всем учебным обращениям в этом браузере.</small>
+<strong id="unitCost"></strong></article>
+<article class="stack"><h2>Как проверить</h2>
+<label class="row"><input type="checkbox" id="autoCRM">Передавать новые заявки в локальную Django CRM</label>
+<small>Только для вымышленных контактов. Передаются имя, номер заявки, итог и комментарий. Повторить неудачную передачу можно из обращения.</small>
+<p>Запустите тест и задайте вопрос из библиотеки. После ответа скажите «Помогло» или «Не помогло». Незнакомый вопрос создаст локальную заявку при завершении разговора.</p>
+<p>Отметьте повтор по тому же вопросу вручную. Он исключит исходное обращение из числа самостоятельных решений.</p>
+<button id="sampleIT">Добавить 3 примера в библиотеку</button>
+<button id="sampleDiagnosis">Добавить диагностику интернета и кабинета</button>
+<small>Начните с «Пропал интернет, роутер уже перезагружал». Ответьте «На всех устройствах» и сообщите, помогла ли проверка.</small>
+</article></aside></div></section>
+<section id="plugins" hidden>
+<div class="title"><div><h1>Модули</h1><p>Управление голосом, методичкой, телефонией и заявками</p></div><span class="badge" id="edition"></span></div>
+<article id="offlinePanel" class="stack">
+<div class="row between"><h2>Работа без интернета</h2><button id="offlineRefresh">Обновить</button></div>
+<strong id="offlineStatus" role="status">Читаю настройки…</strong>
+<div id="offlineList"></div>
+<small>Оценка по настройкам и файлам на компьютере. Микрофон и соединения не запускаются. Для телефонных звонков и внешней CRM нужен доступ к соответствующим серверам.</small>
+<div class="row"><button id="offlineSettings">Голос и модели</button></div>
+</article>
+<details id="moduleFiles"><summary>Файлы компонентов на компьютере</summary>
+<p>Здесь видно наличие файлов. Подключение АТС, разрешения браузера и доступность сервисов проверяются отдельно.</p>
+<div class="row tools" id="moduleResults" aria-live="polite"></div></details>
+<div class="pluginGrid" id="pluginList"></div>
+<article class="stack" id="safety"><h2>Расходы и данные</h2>
+<label class="row"><input type="checkbox" id="semantic">Локальный поиск по смыслу · E5 и MiniLM</label>
+<small id="semanticStatus" role="status">При похожем вопросе оператор уточнит тему перед ответом. Платные токены не используются.</small>
+<label class="row"><input type="checkbox" id="noModel">Отвечать без запросов к языковым моделям</label>
+<label class="row"><input type="checkbox" id="mask">Скрывать в запросах к модели адреса почты и длинные номера</label>
+<label>Максимум обращений к моделям за разговор, включая повторные попытки
+<input type="number" id="callLimit" min="0" max="200" step="1"></label>
+<small>Ноль снимает ограничение на число запросов. После исчерпания лимита доступны методичка и шаги диагностики. Маскировка не скрывает имена и не гарантирует удаление всех персональных данных.</small>
+</article>
+</section>
+<section id="book" hidden>
+<div class="title"><div><h1>Библиотека ответов</h1><p id="bookInfo">Добавьте реплики вручную или загрузите методичку.</p></div><div class="row tools"><button id="download">Текст для панели</button><button id="backup">Скачать с аудио</button></div></div>
+<div class="grid reverse">
+<article class="stack"><h2 id="editor">Новая реплика</h2><form id="edit" class="stack">
+<label>Что говорит клиент · варианты через |<textarea id="question" placeholder="Например, сколько стоит подключение?" required rows="3" maxlength="300"></textarea></label>
+<label>Ответ оператора<textarea id="answer" placeholder="Например, подключение бесплатное." required rows="4" maxlength="1200"></textarea></label>
+<label>Что делать, если ответ не помог<textarea id="nextSteps" rows="3" maxlength="3207" placeholder="В браузере => Проверьте разрешения сайта.&#10;На телефоне => Проверьте разрешения приложения."></textarea></label>
+<small>До 8 шагов, по одному на строку. Для разных случаев используйте «вариант => действие». Шаги без условий оператор предлагает по очереди.</small>
+<small>Запись ниже относится к одному ответу. Для новых фраз по образцу откройте «Голос и модели» → «Мой голос».</small>
+<label>Своя озвучка · до 5 МБ<input type="file" accept="audio/*" id="clip"></label>
+<div class="recorder">
+<div class="row tools"><button type="button" id="record">Записать с микрофона</button><button type="button" id="clearClip" hidden>Сбросить</button></div>
+<small id="recState" role="status">Запишите ответ целиком. До 90 секунд.</small>
+<audio controls hidden id="recPreview"></audio>
+</div>
+<label class="row" id="dropLabel" hidden><input type="checkbox" id="drop">Убрать запись</label>
+<div class="row"><button class="primary">Сохранить</button><button type="button" id="cancel">Очистить</button></div></form>
+<hr><h2>Импорт методички</h2>
+<p>TXT, MD, JSON или таблица CSV / TSV в UTF-8. Для таблицы используйте два столбца «Вопрос» и «Ответ». Поддерживаются копии с аудио.</p>
+<code>Сколько стоит?|Цена => 490 рублей.</code>
+<input type="file" id="file" accept=".txt,.md,.json,.tsv,.csv">
+<small id="importInfo" role="status"></small>
+<label class="row"><input type="checkbox" id="replace">Заменить библиотеку с записями</label><button id="import">Загрузить</button></article>
+<article class="stack"><input type="search" id="search" placeholder="Найти вопрос или ответ"><label class="row"><input type="checkbox" id="onlyClips">Только с озвучкой</label><div id="items"></div></article></div></section>
+<section id="models" hidden>
+<div class="title"><div><h1>Голос и модели</h1><p>Сначала прослушайте образец и новые фразы. Голос поменяется после сохранения.</p></div></div>
+<article id="voiceCast" class="stack" hidden>
+<div class="row between"><h2>Голос оператора</h2><small class="badge">На компьютере</small></div>
+<label>Вариант голоса<select id="castName"><option value="studio:female:5005">Анна · спокойная</option><option value="studio:male:42">Михаил · низкий голос</option><option value="studio:female:108">Алиса · выразительная</option></select></label>
+<label>Своя фраза<input id="castLine" maxlength="180" value="А если открыть сайт с телефона, он загружается?"></label>
+<div class="row tools"><button id="castRender" type="button" class="primary">Создать озвучку</button>
+<button id="castApply" type="button" disabled>Выбрать для разговора</button>
+<button id="castOff" type="button" hidden>Вернуть предыдущий голос</button></div>
+<small id="castStatus" role="status"></small>
+<audio controls hidden id="castAudio" aria-label="Голос оператора"></audio>
+<small id="castInfo" role="status">Каждая фраза создаётся заново. Личный образец не используется.</small>
+<button type="button" id="castCall">Проверить этот голос в учебном звонке</button>
+<small>Откроется раздел «Подключение». Номер не набирается, микрофон не используется. Выбранный для работы голос не изменится.</small>
+</article>
+<article id="myVoice" class="stack">
+<div class="row between"><h2>Мой голос</h2><small class="badge" id="sampleClock">До 90 секунд</small></div>
+<p id="myVoiceNotice" role="status" hidden></p>
+<div class="stack" id="localStudio">
+<h3>Два варианта моего голоса</h3>
+<small id="warmNote" role="status" hidden></small>
+<small>Только на этом компьютере. Сравните два прочтения одной фразы, скачайте WAV или выберите голос для диалога. Последняя пара останется в браузере.</small>
+<label>Текст для озвучки<textarea rows="3" maxlength="180" id="pairText">Добрый день! Давайте разберёмся вместе. Подскажите, уведомления пропали только на телефоне или на компьютере тоже?</textarea></label>
+<div class="row tools"><button type="button" class="primary" id="pairStart" disabled>Озвучить моим голосом на ноутбуке</button><button type="button" hidden id="pairStop">Остановить</button></div>
+<small role="status" id="pairState">Нужен сохранённый голос.</small>
+<div class="row tools"><button type="button" id="liveTake" disabled>Озвучить без заготовок</button>
+<a id="takeFile" download="Линия — живой синтез.wav" hidden>Скачать новую фразу</a></div>
+<small id="takeInfo" role="status">Введите любой текст выше. Быстрый синтез заново по сохранённому образцу, без замены двух вариантов.</small>
+<audio id="takeAudio" controls hidden aria-label="Новая фраза без заготовок"></audio>
+<small id="takeAudioNote" hidden></small><button type="button" id="takeAudioAlt" hidden>Послушать другим способом</button>
+<div class="halves" id="pairResults" hidden></div>
+<button id="sampleDialogue" type="button">Учебный звонок моим голосом · без набора номера</button>
+<label class="row"><input type="checkbox" id="demoFast" checked>Короткое ожидание конца фразы в учебных звонках</label>
+<small>Одна локальная проверка по сохранённому образцу. Подготовка может занять несколько минут. Звук не включится автоматически.</small>
+<small role="status" id="sampleState"></small>
+<audio id="sampleDialogueAudio" controls hidden></audio>
+<a id="sampleDialogueSave" hidden download="Линия — разговор по образцу.wav">Скачать разговор WAV</a>
+</div>
+<details id="cloudStudio"><summary>Облачная проба · OmniVoice и Qwen</summary>
+<div class="stack">
+<p>Публичная площадка Hugging Face. Только разовая озвучка. Не вводите данные клиентов. Удаление файла на стороне сервиса не гарантируется. Возможны очередь и лимит.</p>
+<label>Текст для пробы<textarea id="cloudText" rows="3" maxlength="300">Добрый день! Давайте разберёмся вместе. Подскажите, уведомления перестали приходить только на телефон или на компьютер тоже?</textarea></label>
+<small>OmniVoice получит только текст. При каждой пробе тембр может меняться.</small>
+<div class="row tools"><button type="button" id="omniFemale">OmniVoice · Женский голос</button><button type="button" id="omniMale">OmniVoice · Мужской голос</button></div>
+<small id="cloudSource">Проверяю сохранённый образец…</small>
+<div class="row tools"><button type="button" class="primary" id="cloudOwn" disabled>Отправить 8 секунд моего голоса и текст в Qwen</button><button type="button" id="cloudDesign">Создать голос только по тексту</button><button type="button" id="cloudCancel" hidden>Остановить ожидание</button></div>
+<small id="cloudState" role="status">При звонке данные в облако не передаются.</small>
+<audio id="cloudAudio" controls hidden></audio>
+<a id="cloudSave" hidden download="Линия — голос Qwen.wav">Скачать озвучку WAV</a>
+</div></details>
+<details id="readingGuide" open><summary>Текст для записи образца</summary>
+<p>Прочитайте десять фраз в привычном темпе одной записью. Делайте паузы, задавайте вопросы с обычной интонацией. Нужен только ваш голос, без музыки и собеседников.</p>
+<ol id="reading">
+<li>Здравствуйте! Я виртуальный помощник службы поддержки. Вам сейчас удобно поговорить?</li>
+<li>Расскажите, пожалуйста, что произошло и когда вы впервые заметили проблему.</li>
+<li>Я правильно понял, что вчера всё работало, а сегодня появились трудности?</li>
+<li>Минутку, пожалуйста. Мне нужно уточнить несколько деталей по вашему вопросу.</li>
+<li>Понимаю, как это неудобно. Давайте попробуем разобраться вместе.</li>
+<li>Сначала откройте главное меню, а затем выберите раздел с уведомлениями.</li>
+<li>Отлично! Скажите, пожалуйста, теперь у вас получилось открыть нужную страницу?</li>
+<li>Кажется, связь немного прерывается. Повторите, пожалуйста, последнюю фразу.</li>
+<li>Если сейчас неудобно, в какое время вам лучше перезвонить?</li>
+<li>Спасибо за разговор. Если возникнут вопросы, обращайтесь. Хорошего вам дня!</li>
+</ol></details>
+<div id="consentRecordSlot"><div id="voiceConsent">
+<label class="row"><input type="checkbox" id="myConsent" aria-describedby="myConsentAlert">Это мой голос. Разрешаю локально создать синтезированную озвучку по моему образцу.</label>
+<small id="myConsentAlert" role="alert" hidden>Чтобы начать, поставьте эту галочку и нажмите кнопку ещё раз.</small>
+</div></div>
+<div class="row tools"><button id="sampleRecord" class="primary">Записать образец</button><label>Или загрузите своё аудио<input id="sampleFile" type="file" accept="audio/*"></label></div>
+<small id="sampleInfo" role="status">Образец длительностью от 10 до 90 секунд. Оптимально около минуты.</small>
+<div class="stack" id="myOriginalBox" hidden>
+<small>Исходная запись</small>
+<audio id="myOriginal" aria-label="Исходная запись" controls preload="metadata" hidden></audio>
+<small id="myOriginalNote" role="status" hidden></small><button id="myOriginalAlt" hidden>Послушать запись другим способом</button>
+</div>
+<div id="voiceTuning" class="stack" hidden>
+<div class="row between"><h3>Настроить звучание</h3><button id="myReset">Сбросить настройки</button></div>
+<div class="halves" id="myMethod" hidden>
+<label>Способ озвучки<select id="myEngine"><option value="tone">Перенос тембра · прежний режим</option><option value="direct">Прямой синтез по образцу</option></select></label>
+<label id="myStyleBox" hidden>Интонация<select id="myStyle"><option value="adaptive">По смыслу фразы</option><option value="neutral">Спокойно</option><option value="happy">Приветливо</option></select><small>В режиме «По смыслу фразы» приветствие звучит теплее, вопросы и важные данные произносятся медленнее. Сравните с обычным чтением.</small></label>
+</div>
+<div class="stack" id="myQuickBox" hidden>
+<label>Режим синтеза<select id="myQuick"><option value="normal">Обычный</option><option value="quick">Быстрый</option></select></label>
+<small>Быстрый режим сокращает обработку звука и иногда пропускает повторный дубль. Темп речи останется тем же. Перед сохранением сравните звучание.</small>
+</div>
+<small id="myMethodInfo" hidden>В обычном режиме «По смыслу фразы» программа сравнивает дубли. При одинаковой точности слов выбирает более близкий тембр для фрагментов от секунды. Для быстрого ответа включите быстрый режим.</small>
+<div id="myClipBox" class="stack" hidden>
+<div class="halves">
+<label>Образец для голоса<select id="myClip"><option value="">Автоматически</option></select></label>
+<label id="myClipOtherBox">С чем сравнить<select id="myClipOther"></select></label>
+</div>
+<small id="myClipHelp" role="status"></small>
+<audio id="myExcerpt" aria-label="Выбранный фрагмент исходной записи" controls preload="metadata" hidden></audio>
+<small id="myExcerptNote" role="status" hidden></small><button id="myExcerptAlt" hidden>Послушать фрагмент другим способом</button>
+</div>
+<label>Темп <output id="myTempoValue"></output><input type="range" min="0.7" max="1.4" step="0.01" value="1" id="myTempo"></label>
+<div class="stack" id="oldVoiceControls">
+<label>Высота голоса <output id="myPitchValue"></output><input type="range" min="-3" max="3" step="0.5" value="0" id="myPitch"></label>
+<label>Выразительность <output id="myExpressionValue"></output><input type="range" min="75" max="125" step="5" value="100" id="myExpression"></label>
+<small>Меняется высота и диапазон интонации базового диктора.</small></div>
+</div>
+<label>Новая фраза для сравнения<input id="myPreviewText" maxlength="220" value="Добрый день! Понимаю, как это неудобно. На телефоне уведомления приходят?"></label>
+<div id="consentPreviewSlot" hidden></div>
+<div class="row tools"><button class="primary" id="myPreview" disabled>Озвучить и прослушать</button><button id="myCompare" hidden>Сравнить две интонации</button><button id="myCompareSpeed" hidden>Сравнить режимы</button><button id="myCompareClips" hidden>Сравнить образцы</button></div>
+<small role="status" id="myProgress" hidden></small>
+<div class="halves" id="myResults" hidden>
+<div class="stack" id="myResultBox">
+<small id="myResultInfo" hidden></small>
+<audio id="myResult" aria-label="Выбранная озвучка" controls hidden></audio>
+<small id="myResultNote" role="status" hidden></small><button id="myResultAlt" hidden>Послушать другим способом</button>
+</div>
+<div class="stack" id="myPreviousBox" hidden>
+<small id="myPreviousInfo" hidden></small>
+<audio id="myPrevious" aria-label="Второй вариант" controls hidden></audio>
+<small id="myPreviousNote" role="status" hidden></small><button id="myPreviousAlt" hidden>Послушать другим способом</button>
+<button id="mySwap">Выбрать этот вариант</button>
+</div>
+</div>
+<div class="row tools"><button id="myKeep" disabled>Сохранить и включить</button><button id="myErase" disabled>Удалить образец</button></div>
+<label class="row"><input type="checkbox" id="ownEnabled" disabled>Использовать мой образец на рабочем месте</label>
+<small>Озвучка приближает тембр. Интонация новой фразы синтезируется. Образец хранится в браузере после сохранения. Для его удаления нажмите «Удалить образец».</small>
+</article>
+<div class="halves"><article class="stack"><h2>Озвучка ответов</h2>
+<label class="row"><input type="checkbox" id="sound">Воспроизводить голос</label>
+<label class="row"><input type="checkbox" id="neural">Локальный нейроголос «Дмитрий» для диалога и АТС</label>
+<small>Свои записи имеют приоритет. Если нейроголос недоступен, приложение использует системную озвучку.</small>
+<label>Распознавание речи<select id="recognizer"><option value="local">На компьютере · русский язык</option><option value="browser">Служба браузера</option></select></label>
+<label class="row"><input type="checkbox" id="denoise" checked>Подавлять фоновый шум при локальном распознавании и на линии</label>
+<small>Оператор уточнит реплику, если распознаватель сомневается в словах. Фильтр не всегда отделяет голос клиента от чужой речи.</small>
+<label class="row"><input type="checkbox" id="focusCaller">Выделять голос первого собеседника · эксперимент</label>
+<small>Для локального микрофона и телефонной линии со следующего разговора. Начните без посторонних голосов. Программа использует несколько секунд разборчивой речи в памяти до конца сеанса. Если трубку передают другому человеку, лучше отключить этот режим.</small>
+<label class="row"><input type="checkbox" id="fastTurns">Быстрее отвечать на короткие реплики</label>
+<small>Оператор меньше ждёт в конце фразы при локальном распознавании. Для медленной речи и длинных пауз оставьте обычное ожидание.</small>
+<label>Голос браузера<select id="voice"></select></label>
+<label>Темп речи<input type="range" min="0.7" max="1.4" step="0.05" id="rate"></label>
+<label>Интонация синтеза в браузере<select id="tone"><option value="neutral">Обычная</option><option value="calm">Спокойная</option><option value="warm">Приветливая</option></select></label>
+<label>Пауза перед уточнением по телефону<select id="pace"><option value="100">Короткая</option><option value="180" selected>Обычная</option><option value="320">Удлинённая</option></select></label>
+<button id="testVoice">Послушать пример</button><p>У загруженной записи приоритет над синтезом. Свои аудиофайлы добавляйте к репликам в библиотеке.</p>
+<p>При локальном распознавании аудио остаётся на компьютере. Микрофон включается по кнопке в диалоге. Для работы без внешних служб выберите локальный голос и отключите внешние модели. Используйте наушники.</p></article>
+<article class="stack"><div class="row between"><h2>Выбор модели</h2><button id="refresh">Обновить</button></div>
+<p id="provider"></p><label>Простые вопросы<select id="light"></select></label><label>Сложные вопросы<select id="strong"></select></label>
+<div class="stack" id="localPanel" hidden>
+<small id="localSuggestion"></small>
+<div class="row tools"><button id="localRecommended">Выбрать рекомендованную</button><button id="qwenStart">Подготовить Qwen</button><button id="qwenStop">Выгрузить из памяти</button></div>
+<small id="qwenState" role="status">Работает на этом компьютере. Модель выбирает тему из методички, затем оператор уточняет её у клиента. Через три минуты простоя модель выгружается.</small>
+</div>
+<p>Сначала оператор ищет готовый ответ. Для похожих вопросов локальные модели помогают уточнить тему. Если нужны дополнительные сведения, система выбирает одну из настроенных языковых моделей. При сбое пробует другую.</p>
+<p>Модель видит вопрос, до четырёх предыдущих реплик и до пяти фрагментов методички. Если решение не подтверждено, заявка остаётся в работе.</p></article></div></section>
+<section id="log" hidden><div class="title"><div><h1>Журнал звонков</h1><p>История диалогов и нерешённые вопросы.</p></div><div class="row tools"><button id="csv">Таблица CSV</button><button id="export">Журнал JSON</button></div></div>
+<article class="row tools" id="filters"><input type="search" id="findLog" placeholder="Контакт, заявка или фраза"><select id="outcome" aria-label="Результат звонка"></select><select id="logSource" aria-label="Тип звонка"><option value="">Все каналы</option><option value="desk">Рабочее место</option><option value="phone">Телефония</option><option value="demo">Только демонстрации</option></select><button id="resetLog">Сбросить</button></article>
+<div class="stats" id="stats"></div>
+<article id="agenda" hidden><div class="row between"><h2>Перезвоны</h2><button id="calendar">Скачать календарь</button></div>
+<p>Время указывается по часам компьютера. В календарь попадут только запланированные события из текущей выборки без имён и телефонов. Приложение само не набирает номер.</p>
+<div id="callbackList"></div></article>
+<article><div class="row between"><h2>Звонки</h2><label class="row"><input type="checkbox" id="queue">Только нерешённые вопросы</label></div><div id="logs"></div></article></section>
+<section id="shift" hidden>
+<div class="title"><div><h1>Автосмена</h1><p>Учебная очередь из пяти вымышленных заявок. События телефонии и ответы клиентов смоделированы.</p></div>
+<button id="runShift" class="primary">Запустить смену</button></div>
+<div class="halves"><article class="stack"><h2>Очередь заявок</h2><div id="jobs"></div>
+<small>Тест использует встроенные примеры и не обращается к внешним моделям. Итоги сохраняются в карточках и журнале с пометкой «Демо».</small></article>
+<article class="stack"><h2>Действия оператора</h2><div id="actions" role="log"><p>После запуска здесь появятся этапы обработки карточки.</p></div></article></div>
+</section>
+<section id="connect" hidden>
+<div class="title"><div><h1>Проверка подключения</h1><p>Для теста используйте вымышленную карточку и наушники.</p></div></div>
+<article id="phoneBlock" class="stack">
+<div class="row between"><h2>Телефония и очередь</h2><small class="badge" id="phoneState" role="status">Линия выключена</small></div>
+<p>Учебный клиент перебивает приветствие и спрашивает про уведомления. Когда первый совет не помогает, оператор уточняет, где возникла проблема, и предлагает следующий шаг. После проверки можно прослушать обе стороны. Микрофон, внешняя АТС и платные модели не нужны.</p>
+<label class="row"><input type="checkbox" id="prepareDemo">Подготовить типовые ответы до начала учебного разговора</label>
+<small>Подготовка может занять несколько минут. Бот выбирает ответ по словам клиента в ходе разговора. Готовый звук используется при точном совпадении текста.</small>
+<label class="row"><input type="checkbox" id="demoOwn">Проверить ответы по моему сохранённому образцу голоса</label>
+<div class="row phoneActions"><button id="phoneTest" class="primary">Проверить разговор</button><button id="phoneStop" disabled>Остановить</button></div>
+<small id="demoAudioInfo" role="status"></small>
+<audio id="demoAudio" aria-label="Учебный разговор в телефонном качестве" controls hidden></audio>
+<div id="phoneTurns" role="log" hidden></div>
+<small id="phoneInfo"></small>
+<details><summary>Подключение тестовой АТС · AudioSocket</summary>
+<label class="row"><input type="checkbox" id="ownPhone">Использовать мой сохранённый образец на этой линии с объявлением виртуального оператора</label>
+<label class="row"><input type="checkbox" id="phoneClips">Использовать мои записи ответов из методички</label>
+<small>До 90 секунд на файл и до 10 минут в сумме. Записи передаются локальному серверу при запуске линии. Для остальных фраз используется выбранная озвучка. Эти настройки действуют и для очереди.</small>
+<p>Принимается один звонок с этого компьютера на 127.0.0.1:4177 в течение двух минут. Формат звука — 8 кГц, один канал. Нужна отдельная АТС. Публичный номер не подключён.</p>
+<p>Используются ответы из библиотеки IT-пилота и выбранные модели. При выборе внешних моделей текст может уйти провайдеру. Запись звука не ведётся. В журнале сохраняется текст. При включённой передаче в Django CRM туда попадёт результат.</p>
+<button id="phoneStart">Принять один тестовый звонок</button></details>
+<hr>
+<div class="row between"><h2>Автоматическая обработка</h2><small class="badge" id="batchState">Нет активной очереди</small></div>
+<div class="halves">
+<div class="stack">
+<label>Режим работы<select id="direction"><option value="in">Входящие по очереди</option><option value="duty">Смена на входящей линии</option><option value="out">Исходящие сотрудникам</option></select></label>
+<label id="hoursLabel" hidden>Длительность смены<select id="dutyHours">
+<option value="1">1 час</option><option value="4">4 часа</option><option value="8">8 часов</option><option value="10" selected>10 часов</option><option value="12">12 часов</option>
+</select></label>
+<label id="countLabel">Сколько звонков принять<input type="number" id="batchCount" min="1" max="30" value="3" required></label>
+<div id="destinations" hidden><p>Отметьте согласованные внутренние номера. Каждый номер набирается один раз.</p><div id="destList"></div></div>
+<small id="ariInfo"></small>
+</div>
+<div class="stack">
+<label>Сохранение результата<select id="batchCRM"><option value="local">Только журнал «Линии»</option><option value="lab">Журнал и локальная Django CRM</option><option value="remote" disabled>Рабочая CRM через API</option></select></label>
+<small id="crmInfo"></small>
+<small id="batchHelp">Одна линия, до 30 заданий. После сбоя или перезапуска продолжение только вручную. Закрытие окна не останавливает сервер. Для отмены используйте «Остановить».</small>
+<small id="dutyHelp" hidden>Нужна тестовая АТС. Принимаем по одному звонку до конца смены. Начатый разговор можно закончить. Оставьте окно открытым для записи в журнал. При 200 неподтверждённых результатах приём остановится.</small>
+</div></div>
+<div class="row tools"><button class="primary" id="batchStart" disabled>Начать очередь</button><button id="batchResume" disabled>Продолжить оставшиеся</button><button id="batchRetry" hidden>Повторить отправку в CRM</button><button id="batchRefresh">Обновить</button></div>
+<div id="dutyPanel" class="stack" hidden>
+<div class="row between tools"><h2 id="dutyTitle">Смена</h2><button id="dutyExport">Скачать сводку без имён и реплик</button></div>
+<small id="dutyPeriod"></small><progress id="dutyProgress" aria-label="Прошедшая часть смены"></progress>
+<div id="dutyNumbers"></div>
+<small id="dutyDetails"></small><strong id="dutyNotice" role="status"></strong>
+</div>
+<div id="batchJobs"></div><small id="batchWarning" role="status"></small>
+</article>
+<div class="halves"><article class="stack"><h2>Микрофон</h2>
+<p>Проверка уровня звука выполняется на компьютере. Запись не сохраняется. Распознавание речи в диалоге включается отдельно.</p>
+<button id="testMic">Проверить микрофон</button><meter id="meter" min="0" max="1" value="0" style="width:100%;height:28px"></meter>
+<small id="meterInfo">Микрофон выключен</small><hr>
+<h2>Просмотр вкладки</h2><p>Выберите только вкладку CRM. Трансляция без звука останется на этом экране до остановки или перехода в другой раздел. Распознавание текста по видео не выполняется.</p>
+<button id="share">Выбрать вкладку CRM</button><video id="preview" muted autoplay playsinline hidden style="width:100%"></video></article>
+<article class="stack"><h2>Карточка из CRM</h2>
+<p>Откройте карточку в Chrome с расширением «Линия». Проверьте поля в боковой панели и нажмите «Скопировать для Линии». Вставьте результат ниже.</p>
+<a href="/demo" target="_blank" rel="noopener" id="demoLink">Открыть учебную карточку</a>
+<label>Вставить данные из расширения<textarea id="payload" rows="3" placeholder="Ctrl + V" maxlength="4000"></textarea></label>
+<label>Имя<input id="crmName" maxlength="80"></label>
+<label>Примечание<textarea id="crmNote" rows="4" maxlength="1200"></textarea></label>
+<button class="primary" id="accept">Создать учебный контакт</button>
+<small>Только с разрешения владельца CRM. Контакт будет сохранён в этом профиле браузера. Изменений во внешней системе не будет.</small></article></div></section>
+</main><div role="status" id="toast" hidden></div></body></html>

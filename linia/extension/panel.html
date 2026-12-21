@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Линия</title>
+<link rel="stylesheet" href="panel.css"><script type="module" src="panel.mjs"></script></head>
+<body>
+<header><b>Линия</b><button id="pause">Остановить</button></header>
+<main>
+<small id="site"></small>
+<p role="status" id="msg">Подключение…</p>
+<section><div class="top"><b>Карточка</b><button id="refresh">Обновить</button></div>
+<h2 id="who">Нет данных</h2><p id="ref"></p><p id="note"></p>
+<button id="open">Открыть «Примечания»</button>
+<button id="copy">Скопировать для «Линии»</button></section>
+<section>
+<b>Разговор</b>
+<label>Библиотека из «Линии» · JSON<input id="faq" type="file" accept=".json"></label>
+<small id="count">Загрузите файл из раздела «Библиотека»</small>
+<form id="ask"><label>Реплика клиента<input id="question" maxlength="700" required placeholder="Введите вопрос"></label>
+<button class="main">Подобрать ответ</button></form>
+<p id="answer"></p>
+<button id="speak" disabled>Озвучить ответ здесь</button>
+</section>
+<section><b>Итог разговора</b>
+<label>Итог из журнала «Линии»<textarea id="resultImport" rows="2" placeholder="Вставьте скопированный итог"></textarea></label>
+<small>Панель сверит сайт, номер обращения и имя. Перед записью проверьте черновик.</small>
+<label>Статус в CRM<select id="status"></select></label>
+<label id="callbackBox" hidden>Перезвонить по местному времени<input id="callbackAt" type="datetime-local"></label>
+<label>Добавить к комментарию<textarea id="draft" rows="3" maxlength="1200"></textarea></label>
+<label><input type="checkbox" id="saveCard" disabled> Нажать «Сохранить» после заполнения</label>
+<small>Только для формы с номером обращения и одной кнопкой сохранения. Будут сохранены и другие изменения в этой форме.</small>
+<button id="preview" class="main">Проверить изменения</button>
+<div id="review" hidden><p id="diff"></p>
+<small>CRM может сохранять поля сразу. Проверьте номер обращения, статус и комментарий.</small>
+<button class="main" id="apply">Подтвердить заполнение</button></div>
+</section>
+<details><summary>Настройка полей</summary>
+<p>Введите точные подписи полей или их технические имена. Пустое поле включает автопоиск. Сохраняются только настройки сайта.</p>
+<div id="fields"></div><p>Названия статусов в вашей CRM</p><div id="outcomes"></div><button id="map">Запомнить для этого сайта</button></details>
+<small>Только активная вкладка. Разрешение действует до перехода на другой сайт или закрытия вкладки. Нет доступа к телефонной линии.</small>
+</main></body></html>

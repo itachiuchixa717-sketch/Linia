@@ -1,0 +1,11 @@
+{
+ "manifest_version": 3,
+ "name": "Линия · Помощник оператора",
+ "description": "Боковая панель для текущей CRM. Читает подписанные поля и помогает внести результат разговора.",
+ "version": "2.3.0",
+ "minimum_chrome_version": "116",
+ "permissions": ["activeTab", "scripting", "sidePanel", "storage"],
+ "action": {"default_title": "Открыть Линию на этой вкладке"},
+ "background": {"service_worker": "worker.js"},
+ "side_panel": {"default_path": "panel.html"}
+}

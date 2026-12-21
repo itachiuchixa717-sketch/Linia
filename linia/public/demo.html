@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><title>Учебная карточка</title><link rel="stylesheet" href="/style.css"><script type="module" src="/demo.mjs"></script></head>
+<body><main class="wrap"><div class="title"><h1>Тестовая CRM</h1></div>
+<article><form id="cardForm" class="stack"><h2>Учебные данные</h2>
+<label>Номер обращения<input readonly value="DEMO-104"></label>
+<label>Имя клиента<input id="demoName" aria-label="Имя клиента" value="Вера · учебный контакт"></label>
+<label>Статус<select id="demoStatus"><option>Новый</option><option>В работе</option><option>Успех</option><option>Перезвонить</option><option>Отказ</option></select></label>
+<label>Время перезвона<input id="demoCallback" type="datetime-local"></label>
+<div role="tablist" class="row"><button type="button" role="tab" aria-selected="true">Обзор</button><button type="button" role="tab" aria-selected="false">Примечания</button></div>
+<p id="info">Вымышленная заявка. Откройте «Примечания» вручную или через расширение «Линия».</p>
+<label id="notes" hidden>Примечание<textarea aria-label="Примечание">Интересуется пробным периодом. Удобно после обеда.</textarea></label>
+<button type="submit" class="primary">Сохранить карточку</button><small id="saved" role="status"></small>
+</form></article></main></body></html>

@@ -1,0 +1,15 @@
+/demo/
+/SHA256.txt
+/.env
+/.env.*
+*.log
+*.wav
+*.mp3
+*.onnx
+*.safetensors
+*.pt
+*.pem
+*.key
+node_modules/
+__pycache__/
+.venv/
