@@ -130,6 +130,22 @@ def second_listener():
     if sh is not None and (root/'t-one'/'tokens.txt').is_file() and (root/'t-one'/'model.onnx').is_file():
         return SecondListener()
 
+# Normalized, ordered anchors prevent one model's high confidence from masking
+# a lost site/device/network or a change in which result was negated.
+_NETWORK_ANCHORS = re.compile(
+    r"\b(?:(?P<site>сайт[а-я]*)|(?P<phone>телефон[а-я]*|смартфон[а-я]*)"
+    r"|(?P<computer>компьютер[а-я]*|ноутбук[а-я]*)"
+    r"|(?P<mobile>мобильн[а-я]*|сотов[а-я]*)"
+    r"|(?P<home>домашн[а-я]*)"
+    r"|(?P<wifi>wi[\s\-‐‑–]*fi|вай[\s\-‐‑–]*фай)"
+    r"|(?P<network>сет[ьи]|сетью|сетях|интернет[а-я]*)"
+    r"|(?P<negative>не|нет)|(?P<opens>открыва[а-я]*|загружа[а-я]*)"
+    r"|(?P<works>работа[а-я]*|заработа[а-я]*))\b"
+)
+
+def network_anchors(text):
+    return tuple(m.lastgroup for m in _NETWORK_ANCHORS.finditer(text))
+
 def reconcile(text,alternative,confidence,uncertain):
     if alternative is None:
         return text,uncertain
@@ -153,6 +169,14 @@ def reconcile(text,alternative,confidence,uncertain):
         if re.search(r'(?:^| )не (?:помог|звон|перезвон|перезванива|работа|заработ|получ|решен)',a):
             return text,True
         return alternative,True
+    # A speech-recognition score is not a factual confidence score. Treat
+    # network evidence conflicts as provisional even with high word overlap.
+    na,nb=network_anchors(a),network_anchors(b)
+    if ({'site','network','home','mobile','wifi'} & set(na+nb)) and na!=nb:
+        # Keep the hypothesis with more explicit network evidence so the
+        # planner can ask for confirmation, but do not assert that fact.
+        context={'site','network','home','mobile','wifi','phone','computer'}
+        return (text if len(context.intersection(na))>=len(context.intersection(nb)) else alternative),True
     shared=len(set(a.split()) & set(b.split()))
     if shared>=max(1,max(len(a.split()),len(b.split()))*.6):
         return alternative,uncertain and (confidence or 0)<.6
