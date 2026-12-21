@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {clarifyUncertainNetwork} from '../network-dialogue.mjs'
 import { networkContext, planNetworkTurn } from '../network-dialogue.mjs'
 const history = (...texts) => texts.map(text => ({user:true,text}))
 
@@ -64,4 +65,30 @@ test('does not treat uncertain history, operator text, or unrelated topics as fa
   assert.deepEqual(n.otherSites,{})
   assert.equal(planNetworkTurn('У меня теперь другая проблема, потерял отчёт.',turns),null)
   assert.equal(planNetworkTurn('Как восстановить доступ?',[]),null)
+})
+
+
+test('uncertain Wi-Fi report asks a neutral targeted question without inventing scope or cause',()=>{
+  const result=clarifyUncertainNetwork('В офисной беспроводной сети что-то показывает, но начало фразы не слышно.', {uncertain:true})
+  assert.equal(result.connection,true)
+  assert.match(result.answer,/что именно происходит.*какой сети/iu)
+  assert.doesNotMatch(result.answer,/роутер|провайдер|офисн|сайт|устранен|подтвержден/iu)
+  assert.equal(result.status,undefined)
+})
+
+test('vague, unrelated and unconfirmed subject stays out of the network clarification',()=>{
+  assert.equal(clarifyUncertainNetwork('Здесь какая-то ошибка', {uncertain:true}),null)
+  assert.equal(clarifyUncertainNetwork('Через Wi-Fi не получается', {uncertain:false}),null)
+  assert.equal(clarifyUncertainNetwork('Не звоните, даже если Wi-Fi заработает', {uncertain:true}),null)
+  assert.equal(clarifyUncertainNetwork('Планшет не работает', {uncertain:true},[
+    {user:true,uncertain:true,text:'Сайт не открывается на ноутбуке.'}
+  ]),null)
+})
+
+test('negative or disputed statement is neither flipped into success nor used as a known network',()=>{
+  const result=clarifyUncertainNetwork('Не через Wi-Fi. Подключение я пока не уточнил.', {disagreement:true})
+  assert.equal(result.connection,true)
+  assert.doesNotMatch(result.answer,/wi.fi|работает|решен/iu)
+  const prior=[{user:true,text:'На планшете не загружается страница.'}]
+  assert.ok(clarifyUncertainNetwork('На планшете не грузится, потом нормально не расслышал.', {uncertain:true},prior))
 })

@@ -238,3 +238,15 @@ export function planNetworkTurn(text, turns = []) {
   if (!decision) return null
   return { route:'Уточнение', answer:compose(decision), network:{...decision,facts,generation:'structured'} }
 }
+
+// An uncertain transcript may still signal the subject; it cannot establish a fact.
+export function clarifyUncertainNetwork(text, recognition={}, turns=[]) {
+  const s=normalize(text)
+  if(!s||!(recognition.uncertain||recognition.disagreement)||offTopic.test(s))return null
+  const explicitLink=wifi.test(s)||mobile.test(s)||tether.test(s)||
+    /(?:ethernet|сетев\p{L}* кабел|подключ\p{L}* по кабел)/u.test(s)
+  const priorNetwork=networkContext('',turns).active
+  if(!explicitLink&&!(priorNetwork&&(site.test(s)||devicesFor(s).length&&bad.test(s))))return null
+  return {route:'Проверка связи',connection:true,
+    answer:'Уточните, пожалуйста: что именно происходит и к какой сети сейчас подключено устройство?'}
+}

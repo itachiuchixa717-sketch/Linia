@@ -4,7 +4,7 @@ import {execFile} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 import {recognizer} from './voice.mjs'
 import {narrate} from './narrate.mjs'
-import {planNetworkTurn} from './network-dialogue.mjs'
+import {planNetworkTurn,clarifyUncertainNetwork} from './network-dialogue.mjs'
 import {turnListener,dialogueParts} from './public/engine.mjs'
 import {plan,reserve,parseBook,supportExamples,supportFeedback,classifyTicket,resolveDiagnosis,refineReply,hearingCheck,speechParts,speechQueue} from './public/engine.mjs'
 
@@ -290,7 +290,11 @@ export function phoneBridge({port=4177,choose,planTurn=planNetworkTurn}={}){
         call.machine=true
         return end('Вероятный автоответчик')
       }
-      let p=hearingCheck(text,recognition,turns)||(outgoing&&turns.length===1&&/^(нет|неудобно|нет спасибо)$/i.test(text)?
+      const heardUnclear=hearingCheck(text,recognition,turns)
+      const prior=heardUnclear&&turns.findLast(t=>!t.user&&!t.connection&&!t.hold&&t.route!=='Пауза')
+      const networkClarification=heardUnclear&&!prior?.solution&&!prior?.diagnosis?.choices?.length?
+        clarifyUncertainNetwork(text,recognition,turns):null
+      let p=networkClarification||heardUnclear||(outgoing&&turns.length===1&&/^(нет|неудобно|нет спасибо)$/i.test(text)?
         {route:'Сценарий',answer:'Понял, завершаю звонок. Всего доброго.',status:'Отказ',doNotCall:true}:
         outgoing&&turns.length===1&&/^(да|удобно|да удобно)$/i.test(text)?
         {route:'Сценарий',answer:'Спасибо. Какой у вас вопрос?'}:null)
