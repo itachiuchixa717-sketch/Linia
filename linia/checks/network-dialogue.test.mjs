@@ -115,3 +115,19 @@ test('follow the affected device across networks instead of an earlier device wi
   assert.doesNotMatch(next.answer,/роутер|провайдер|точно/iu)
   assert.equal(next.status,undefined)
 })
+
+test('uses corrected scope after one device switches networks without re-asking about other sites',()=>{
+  const before=history('На ноутбуке сайт не открывается через домашний Wi-Fi.',
+    'Другие сайты на домашнем Wi-Fi тоже не открываются.')
+  const changed='Переключил ноутбук на офисный Wi-Fi. Сайт всё равно не открывается.'
+  assert.equal(planNetworkTurn(changed,before).network.intent,'other-sites')
+  const historyAfterSwitch=[...before,{user:true,text:changed},
+    {user:true,text:'Другие сайты в офисной сети Wi-Fi тоже не загружаются.'}]
+  const corrected=planNetworkTurn('Поправлюсь: остальные страницы в офисной сети Wi-Fi открываются.',historyAfterSwitch)
+  assert.equal(corrected.network.net,'office-wifi')
+  assert.equal(corrected.network.facts.otherSites.wifi,'fails')
+  assert.equal(corrected.network.facts.otherSites['office-wifi'],'works')
+  assert.equal(corrected.network.intent,'site-error')
+  assert.match(corrected.answer,/что именно показывает/iu)
+  assert.equal(corrected.status,undefined)
+})

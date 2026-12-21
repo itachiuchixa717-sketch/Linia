@@ -190,11 +190,13 @@ function decide(facts) {
   if (sameContrast) {
     return { intent:facts.browser?.result === 'fails' ? 'device-error' : 'other-browser', net, affected }
   }
-  if (sameFailures || failedAfterSwitch) {
+  const scopeIntent = () => {
     const other = facts.otherSites[net]
-    return { intent:other === 'fails' ? 'network-general' : other === 'works' ?
-      (facts.errorKnown ? 'site-cross-network' : 'site-error') : 'other-sites', net, affected }
+    if (other === 'fails') return 'network-general'
+    if (other === 'works') return facts.errorKnown ? 'site-cross-network' : 'site-error'
+    return 'other-sites'
   }
+  if (sameFailures || failedAfterSwitch) return { intent:scopeIntent(), net, affected }
   if (ids.some(id => facts.devices[id]?.network && !getCurrent(id)) && facts.observations.length) {
     const id = ids.find(id => facts.devices[id]?.network && !getCurrent(id))
     if (/wifi/.test(facts.devices[id]?.network) || facts.devices[id]?.network === 'mobile') {
@@ -208,7 +210,7 @@ function decide(facts) {
     return { intent:'match-networks', net, affected }
   }
   if (failed.length === 1 && ids.length === 1) {
-    return { intent:failed[0].network ? 'other-sites' : 'single-network', net, affected }
+    return { intent:failed[0].network ? scopeIntent() : 'single-network', net, affected }
   }
   return { intent:facts.unresolvedScope || failed.length === 0 ? 'location' : 'which-network', net, affected }
 }
