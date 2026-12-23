@@ -1,7 +1,7 @@
 import {parseGuide,startCall,handleTurn,cardFor,saveLocalCard,chooseRecording} from './autoloan.mjs'
 import {demoCases} from './autoloan-cases.mjs'
 const $=id=>document.getElementById(id)
-const storage='linia-autoloan-education-journal-v1'
+const storage='linia-autoloan-education-journal-v3'
 let guide=[],call=null,journal=[]
 try{const cached=JSON.parse(localStorage.getItem(storage)||'[]');if(Array.isArray(cached))journal=cached.filter(x=>typeof x.id==='string'&&x.id.startsWith('DEMO-')&&x.loanApplicationCreated===false&&x.realContactScheduled===false)}catch{}
 const node=(tag,text,klass)=>{const element=document.createElement(tag);element.textContent=text;if(klass)element.className=klass;return element}
@@ -16,10 +16,15 @@ function renderCard(card,target){
   target.replaceChildren()
   for(const [label,value] of [
     ['Номер',card.id],['Клиент',card.client],['Тип',card.mode],['Статус',card.status],['Тема',card.topic],['Итог',card.summary],
-    ['Источники методички',card.sources.map(x=>x.id+' · '+x.topic).join('; ')||'Нет подтверждённых пунктов'],
+    ['Источники методички',card.sources.map(x=>x.id+' · '+x.topic+(x.sourceUrl?' · '+x.sourceUrl:'' )).join('; ')||'Нет подтверждённых пунктов'],
     ['Следующее действие',card.nextAction],['Неотвеченные вопросы',card.unresolved.join('; ')||'Нет'],
     ['Заявка на кредит создана','Нет'],['Реальная связь запланирована','Нет']
   ]){target.append(node('h3',label),node('p',value))}
+  if(card.previousCard&&card.currentCard){
+    target.append(node('h3','Карточка до звонка'),node('p','Просмотрено: '+card.previousCard.viewedModel+'; текущий интерес: '+card.previousCard.currentModel),
+      node('h3','Карточка после звонка'),node('p','Просмотрено: '+card.currentCard.viewedModel+'; текущий интерес: '+card.currentCard.currentModel),
+      node('p','Предпочтения: '+(card.currentCard.preferences.join('; ')||'Не указаны')),node('p','История: '+card.currentCard.history.join('; ')))
+  }
   const details=node('details','');details.append(node('summary','Со слов клиента'),node('p',card.facts.join('\n')||'Пока ничего'));target.append(details)
 }
 function render(){
@@ -56,12 +61,12 @@ function setGuide(text,label){
   if(call&&!call.ended)throw Error('Сначала завершите текущий разговор.')
   guide=next
   $('guideStatus').textContent=label+' · '+guide.length+' пунктов • только учебный режим'
-  $('guidePreview').textContent=guide.map(x=>x.id+' · '+x.topic+'\n'+x.answer+'\nСледующий шаг: '+x.nextStep).join('\n\n')
+  $('guidePreview').textContent=guide.map(x=>x.id+' · '+x.topic+'\n'+(x.sourceUrl?x.sourceUrl+' · '+x.sourceDate+'\n':'')+x.answer+'\nСледующий шаг: '+x.nextStep).join('\n\n')
   controls()
   updateRecording()
 }
 async function defaultGuide(){
-  try{const response=await fetch('/autoloan-guide.json');if(!response.ok)throw Error('Методичка недоступна');setGuide(await response.text(),'Загружена исходная вымышленная методичка')}
+  try{const response=await fetch('/autoloan-guide.json');if(!response.ok)throw Error('Методичка недоступна');setGuide(await response.text(),'Загружена методичка по публичным условиям Т-Банка')}
   catch(e){$('guideStatus').textContent=e.message}
 }
 $('defaultGuide').onclick=()=>void defaultGuide()
@@ -74,7 +79,7 @@ $('guideFile').onchange=async e=>{
 for(const c of demoCases){const option=node('option',c.label);option.value=c.caseId;$('caseChoice').append(option)}
 function runCase(c){
   if(call&&!call.ended)save()
-  call=startCall(c.caseId,c.name)
+  call=startCall(c.caseId,c.name,c.existingCard)
   for(const line of c.lines)handleTurn(call,line,guide)
   save()
 }

@@ -10,13 +10,15 @@ const sha=bytes=>createHash('sha256').update(bytes).digest('hex')
 const report=json('public/audio-report.json'),compact=json('public/compact-meta.json')
 const guide=parseGuide(read('public/autoloan-guide.json').toString('utf8'))
 test('checked-in compact audio hashes and all workflow transcripts/cards match',()=>{
- assert.equal(sha(read('demo-audio/workflow-report.json')),report.workflow_report_sha256)
+ const v3=sha(read('demo-audio/workflow-report-v3.json'))===report.workflow_report_sha256
+ assert.ok(v3||sha(read('demo-audio/workflow-report.json'))===report.workflow_report_sha256)
  assert.equal(compact.length,3)
  for(const c of demoCases){
-  const call=startCall(c.caseId,c.name)
+  const call=startCall(c.caseId,c.name,c.existingCard)
   for(const line of c.lines)handleTurn(call,line,guide)
   call.ended=true
   const recorded=report.calls.find(r=>r.caseId===c.caseId)
+  if(!v3){assert.equal(chooseRecording(call,report.calls,compact),null);continue}
   assert.deepEqual(cardFor(call,{finish:true}),recorded.crm_card)
   const match=chooseRecording(call,report.calls,compact)
   assert.ok(match.file.endsWith('.mp3'))

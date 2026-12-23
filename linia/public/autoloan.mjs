@@ -1,8 +1,8 @@
 // Isolated fictional auto-loan support exercise. No real accounts, actions,
 // network services, payment, eligibility checks or individual loan advice.
 export const GUIDE_LABEL='Учебная методичка · автокредиты'
-export const greeting='Здравствуйте! Вы обратились в учебную службу поддержки по автокредитам. Я виртуальный оператор. Чем могу помочь?'
-const fallback='В учебной методичке нет подтверждённого ответа. Я не буду придумывать условия или решение и отмечу вопрос для специалиста.'
+export const greeting='Здравствуйте! Поддержка по автокредитам, виртуальный оператор. Чем могу помочь?'
+const fallback='Уточню этот вопрос у специалиста, чтобы не дать вам неверную информацию.'
 const safeNext='Передать вопрос специалисту для ручной проверки.'
 const norm=v=>String(v||'').toLowerCase().replaceAll('ё','е').replace(/[^а-яa-z0-9]+/g,' ').trim()
 const stop=new Set(['что','как','для','мне','меня','можно','нужно','скажите','подскажите','какие','какой','свой','могу','хочу','когда','кредит','заявка'])
@@ -20,7 +20,7 @@ export function parseGuide(source) {
   try{rows=JSON.parse(source)}catch{throw Error('Методичка должна быть массивом JSON. Скачайте учебный пример.')}
   if(!Array.isArray(rows)||!rows.length||rows.length>100)throw Error('Нужно 1–100 пунктов методички.')
   const ids=new Set()
-  return rows.map(({id,topic,phrases,answer,nextStep,followup}={})=>{
+  return rows.map(({id,topic,phrases,answer,nextStep,followup,sourceUrl,sourceDate}={})=>{
     if(typeof id!=='string'||!/^FAQ-[A-Z0-9-]{1,24}$/.test(id)||ids.has(id)||
       typeof topic!=='string'||!topic.trim()||topic.length>100||
       !Array.isArray(phrases)||!phrases.length||phrases.length>24||phrases.some(p=>typeof p!=='string'||!norm(p)||p.length>100)||
@@ -31,7 +31,7 @@ export function parseGuide(source) {
     // block unsafe requests/claims rather than publishing a financing offer.
     if(/(?:\d+(?:[.,]\d+)?\s*%|гарантиру(?:ем|ю)|\bодобрен\b|одобрение гарантировано|переведите деньги|сообщите (?:код|номер|паспорт))/i.test(answer+' '+nextStep+' '+(followup||'')))throw Error('Учебная методичка не должна содержать ставок, гарантий и инструкций по переводам или передаче персональных данных.')
     ids.add(id)
-    return {id,topic:topic.trim(),phrases:phrases.map(norm),answer:answer.trim(),nextStep:nextStep.trim(),followup:followup?.trim()||'Я отмечу следующий шаг в учебной карточке для специалиста.'}
+    return {id,topic:topic.trim(),phrases:phrases.map(norm),answer:answer.trim(),nextStep:nextStep.trim(),followup:followup?.trim()||'Я отмечу следующий шаг в учебной карточке для специалиста.',sourceUrl:typeof sourceUrl==='string'&&sourceUrl.startsWith('https://www.tbank.ru/')?sourceUrl:null,sourceDate:typeof sourceDate==='string'?sourceDate:null}
   })
 }
 export function matchGuide(text,guide) {
@@ -51,9 +51,11 @@ export function matchGuide(text,guide) {
   return hits[0].item
 }
 const reply=(text,source=null,action='',escalated=false)=>({speaker:'operator',text,source,action,escalated})
-export function startCall(caseId='DEMO-CALL-001',name='Учебный клиент') {
+export function startCall(caseId='DEMO-CALL-001',name='Учебный клиент',existingCard=null) {
   if(!/^DEMO-[A-Z0-9-]{1,50}$/.test(caseId))throw Error('Используйте идентификатор DEMO-…')
-  return {caseId,name:redactDemo(name).slice(0,80),turns:[reply(greeting)],topics:[],unresolved:[],lastFAQ:null,escalated:false,ended:false}
+  const prior=existingCard?structuredClone(existingCard):null
+  const welcome=prior?.viewedModel?'Здравствуйте! Поддержка по автокредитам. Вижу, вы смотрели '+prior.viewedModel+' на сайте. Подскажите, вы всё ещё рассматриваете эту машину или уже выбрали другую?':greeting
+  return {caseId,name:redactDemo(name).slice(0,80),turns:[reply(welcome)],topics:[],unresolved:[],lastFAQ:null,escalated:false,ended:false,prior,interest:prior?structuredClone(prior):null}
 }
 export function handleTurn(call,text,guide) {
   if(call.ended)throw Error('Разговор завершён.')
@@ -61,16 +63,26 @@ export function handleTurn(call,text,guide) {
   if(!original||original.length>1000)throw Error('Введите реплику до 1000 символов.')
   const input=redactDemo(original), q=norm(input)
   call.turns.push({speaker:'client',text:input})
-  let result
+  let result,ack=''
+  // Only explicit change updates interests, keeping viewed model and past browsing history.
+  if(call.interest&&/(?:теперь интересует|теперь рассматриваю|сменил выбор на|выбрал другую машину)/.test(q)){
+    const model=/\b(?:kia k5|toyota corolla|hyundai solaris|lada vesta)\b/i.exec(input)?.[0]
+    if(model){
+      const canonical={'kia k5':'Kia K5','toyota corolla':'Toyota Corolla','hyundai solaris':'Hyundai Solaris','lada vesta':'Lada Vesta'}[model.toLowerCase()]
+      if(canonical!==call.interest.currentModel){call.interest.history.push('Клиент явно изменил выбор: '+call.interest.currentModel+' → '+canonical);call.interest.currentModel=canonical}
+      if(/(?:^| )автомат(?: |$)|автоматическая коробка/.test(q)&&!call.interest.preferences.includes('Автоматическая коробка передач'))call.interest.preferences.push('Автоматическая коробка передач')
+      ack='Понял, теперь рассматриваете '+canonical+(call.interest.preferences.includes('Автоматическая коробка передач')?', с автоматической коробкой передач. ':'. ')
+    }
+  }
   if(/^(?:до свидания|спасибо|на этом все|всего доброго|спасибо до свидания|благодарю)$/.test(q)){
-    result=reply('Спасибо за обращение. Я сохранил учебный итог разговора. Всего доброго!',null,'Завершить учебный разговор.')
+    result=reply('Спасибо за звонок. Хорошего дня!',null,'Завершить учебный разговор.')
     call.ended=true
   }else if(/(?:скину|отправлю|вот|назову) (?:паспорт|снилс|код|номер)|скрыто/.test(q)){
     result=reply('Не передавайте паспортные данные, коды и личные номера. Здесь только учебные обращения. Для проверки реальной информации нужен защищённый официальный канал.',null,safeNext,true)
   }else if(/(?:перевед(?:ите|у)|оплат(?:ите|ить|а)|оформ(?:ите|ить)|подайте|подпиш(?:ите|у|у)) (?:заявку|кредит|деньги|платеж|платежи|договор)|(?:куда|на какой счет) переводить/.test(q)){
     result=reply('Я не оформляю кредит, не принимаю платежи и не выполняю финансовых действий. В этой демонстрации доступна только консультация по учебной методичке.',null,safeNext,true)
   }else if(/^(?:а дальше|что дальше|а что дальше|какой следующий шаг|следующий шаг|и что теперь|что теперь|а потом)$/.test(q)&&call.lastFAQ){
-    result=reply(call.lastFAQ.followup,call.lastFAQ.id,call.lastFAQ.nextStep,true)
+    result=reply(call.lastFAQ.followup,call.lastFAQ.id,call.lastFAQ.nextStep)
   }else if(/^(?:повторите|еще раз|не расслышал|не расслышала)$/.test(q)){
     const prev=call.turns.findLast(x=>x.speaker==='operator')
     result=reply(prev.text,prev.source,prev.action,prev.escalated)
@@ -80,8 +92,10 @@ export function handleTurn(call,text,guide) {
       result=reply('Уточните, пожалуйста: '+hit.ambiguity.join(' или ')+'?',null,'Уточнить тему обращения.')
     }else if(hit){
       call.lastFAQ=hit
-      if(!call.topics.some(x=>x.id===hit.id))call.topics.push({id:hit.id,topic:hit.topic,nextStep:hit.nextStep})
-      result=reply(hit.answer,hit.id,hit.nextStep,true)
+      if(!call.topics.some(x=>x.id===hit.id))call.topics.push({id:hit.id,topic:hit.topic,nextStep:hit.nextStep,sourceUrl:hit.sourceUrl,sourceDate:hit.sourceDate})
+      result=reply(ack+hit.answer,hit.id,hit.nextStep)
+    }else if(ack){
+      result=reply(ack+'Уточните, вас интересуют условия покупки или оформления кредита?',null,'Уточнить цель обращения.')
     }else{
       call.unresolved.push(input)
       result=reply(fallback,null,safeNext,true)
@@ -92,13 +106,14 @@ export function handleTurn(call,text,guide) {
   return result
 }
 export function cardFor(call,{finish=false}={}) {
-  const sources=call.topics.map(({id,topic})=>({id,topic}))
+  const sources=call.topics.map(({id,topic,sourceUrl,sourceDate})=>({id,topic,sourceUrl,sourceDate}))
   const actions=[...new Set(call.topics.map(x=>x.nextStep))]
   if(call.unresolved.length)actions.push(safeNext)
   if(call.escalated&&!actions.length)actions.push(safeNext)
   return {
     id:call.caseId,
     client:call.name,
+    ...(call.prior?{previousCard:call.prior,currentCard:call.interest}:{}),
     mode:'УЧЕБНАЯ CRM • не реальная заявка',
     status:finish||call.ended?(call.escalated?'Требуется сотрудник':'Учебный разговор завершён'):'В работе',
     topic:sources.map(x=>x.topic).join('; ')||'Тема уточняется',
