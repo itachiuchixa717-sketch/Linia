@@ -14,7 +14,17 @@ export function resamplePCM(blocks,sourceRate,targetRate=16000){
   }
   return out
 }
-export function wireLiveMic({button,status,sendText}){
+// ASR outputs that differ only by a leading greeting/filler are equivalent.
+export function resolveRecognition(result){
+ const text=String(result?.text||'').trim(),alternate=String(result?.alternate||'').trim()
+ const normalized=v=>v.toLowerCase().replaceAll('ё','е').replace(/[^а-яa-z0-9]+/g,' ').trim()
+ const core=v=>normalized(v).replace(/^(?:(?:алло|здравствуйте|здрасте|добрый день|доброе утро|добрый вечер|привет|ну|э|эм) +)+/,'').trim()
+ if(!text)return {kind:'empty'}
+ if(!result.uncertain)return {kind:'accepted',text}
+ if(alternate&&(normalized(text)===normalized(alternate)||(core(text)&&core(text)===core(alternate))))return {kind:'accepted',text:alternate.length>text.length?alternate:text}
+ return {kind:'clarify',text,alternate,reply:'Извините, не совсем расслышал. Повторите, пожалуйста, этот вопрос.'}
+}
+export function wireLiveMic({button,status,sendText,onUncertain=()=>{}}){
   let recording=null,busy=false,player=null,pendingPlayback=false
   const message=text=>{status.textContent=text}
   button.textContent='🎙 Начать реплику'
@@ -32,21 +42,24 @@ export function wireLiveMic({button,status,sendText}){
       const recognized=await fetch('/live-asr',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:pcm,signal:AbortSignal.timeout(60000)})
       if(!recognized.ok)throw Error('Распознавание недоступно')
       const result=await recognized.json()
-      let text=result.text
-      if(!text){message('Не расслышал. Повторите или введите текст.');return}
-      if(result.uncertain){
-        text=window.prompt('Распознано неуверенно. Подтвердите или исправьте текст.'+(result.alternate&&result.alternate!==text?' Первый вариант: '+text:'') ,result.alternate||text)
-        if(!text?.trim()){message('Реплика отменена.');return}
+      const resolved=resolveRecognition(result)
+      if(resolved.kind==='empty'){message('Не расслышал. Повторите или введите текст.');return}
+      let reply
+      if(resolved.kind==='clarify'){
+        onUncertain(resolved)
+        message('Неуверенное распознавание. Оператор уточняет голосом.')
+        reply=resolved.reply
+      }else{
+        message('Распознано: '+resolved.text)
+        reply=await sendText(resolved.text)
       }
-      message('Распознано: '+text)
-      const reply=await sendText(text.trim())
       if(typeof reply!=='string'||!reply.trim())return
       message('Готовлю локальный ответ…')
       const response=await fetch('/live-tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:reply}),signal:AbortSignal.timeout(60000)})
       if(!response.ok)throw Error('Ответ есть в чате, озвучивание недоступно')
       const url=URL.createObjectURL(await response.blob())
       player=new Audio(url)
-      player.onended=player.onerror=()=>{URL.revokeObjectURL(url);player=null;pendingPlayback=false;button.textContent='🎙 Начать реплику';button.disabled=false;message('Готов к следующей реплике.')}
+      player.onended=player.onerror=()=>{URL.revokeObjectURL(url);player=null;pendingPlayback=false;button.textContent='🎙 Начать реплику';button.disabled=false;message('Готов к следующей реплике. При необходимости отредактируйте расшифровку в поле текста.')}
       try{await player.play();message('Оператор отвечает…')}
       catch{pendingPlayback=true;button.textContent='▶ Воспроизвести ответ';button.disabled=false;message('Нажмите, чтобы услышать ответ.')}
     }catch(error){message(error.message||'Локальный звук недоступен. Продолжите текстом.')}

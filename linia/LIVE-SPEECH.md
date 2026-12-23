@@ -6,3 +6,5 @@
 
 ## Фактический тест Windows CPU
 `node linia/checks/live-speech-smoke.mjs <LiniaLab> <директория synthetic results>` проверил HTTP origin policy, Vosk и T-One на одном вымышленном клиентском отрезке из WAV учебного обзвона и две генерации Silero. Vosk потерял уточнение «авто» при 0.953 confidence, T-One точно распознал реплику; пометка uncertain выставилась в обоих прогонах. ASR cold 3966 мс / warm 1141 мс; TTS cold 5994 мс / warm 609 мс; полный WAV 475244 байт. Это время до полной обработки и полного WAV, не время до звука у пользователя; не подтверждает задержку ≤1 секунды. Не проверялись физический микрофон, браузерное воспроизведение и пользовательское согласие на микрофон.
+
+V5: No blocking browser modal. Leading greeting/filler disagreement with equal normalized remaining words is automatically accepted. Material disagreement or uncertain single recognizer receives a spoken clarification without CRM mutation; editable candidate is optional inline.

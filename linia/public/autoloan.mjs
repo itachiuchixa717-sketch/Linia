@@ -62,7 +62,12 @@ export function handleTurn(call,text,guide) {
   const original=String(text).trim()
   if(!original||original.length>1000)throw Error('Введите реплику до 1000 символов.')
   const input=redactDemo(original), q=norm(input)
-  call.turns.push({speaker:'client',text:input})
+  const smallTalk=/^(?:(?:алло|здравствуйте|здрасте|добрый день|доброе утро|добрый вечер|привет|да) )*(?:меня слышно|вы меня слышите|слышно меня|вы слышите меня|слышите меня|слышно|алло)$/.test(q)||/^(?:алло|здравствуйте|здрасте|добрый день|доброе утро|добрый вечер|привет)$/.test(q)
+  call.turns.push({speaker:'client',text:input,...(smallTalk?{smallTalk:true}:{})})
+  if(smallTalk){
+    const r=reply('Да, вас хорошо слышно. Чем могу помочь?')
+    call.turns.push(r);return r
+  }
   let result,ack=''
   // Only explicit change updates interests, keeping viewed model and past browsing history.
   if(call.interest&&/(?:теперь интересует|теперь рассматриваю|сменил выбор на|выбрал другую машину)/.test(q)){
@@ -117,7 +122,7 @@ export function cardFor(call,{finish=false}={}) {
     mode:'УЧЕБНАЯ CRM • не реальная заявка',
     status:finish||call.ended?(call.escalated?'Требуется сотрудник':'Учебный разговор завершён'):'В работе',
     topic:sources.map(x=>x.topic).join('; ')||'Тема уточняется',
-    facts:call.turns.filter(t=>t.speaker==='client').map(t=>'Со слов клиента: '+t.text),
+    facts:call.turns.filter(t=>t.speaker==='client'&&!t.smallTalk).map(t=>'Со слов клиента: '+t.text),
     summary:sources.length?'Обсуждались: '+sources.map(x=>x.topic).join('; ')+'.'+(call.unresolved.length?' Не найден ответ на '+call.unresolved.length+' вопрос(а).':''):'Тема не подтверждена методичкой; требуется уточнение.',
     sources,
     unresolved:call.unresolved.slice(),
