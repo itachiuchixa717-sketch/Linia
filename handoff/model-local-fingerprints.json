@@ -1,0 +1,186 @@
+{
+  "date": "2026-12-23",
+  "provenance": "SHA-256 of exact named non-personal public-model files observed read-only in the Windows development LiniaLab; not publisher archive digests.",
+  "files": [
+    {
+      "path": "vosk-model-small-ru-0.22/README",
+      "bytes": 660,
+      "sha256": "b662517cacda14945e159538d6dd8faff23bd706e024c4fb338b6013c9939b9e"
+    },
+    {
+      "path": "vosk-model-small-ru-0.22/am/final.mdl",
+      "bytes": 15862383,
+      "sha256": "36d67b53dc90d96ea48097f9e17e7c5937689ad76cb8bed25091317bbaf25919"
+    },
+    {
+      "path": "vosk-model-small-ru-0.22/conf/mfcc.conf",
+      "bytes": 131,
+      "sha256": "1e2228006d01d805ad1c267fee9f79709ca87ac51bd82b0e3f5c69ba543f0fc4"
+    },
+    {
+      "path": "vosk-model-small-ru-0.22/conf/model.conf",
+      "bytes": 289,
+      "sha256": "dd7178da0e99fdbe489816c1e9702c3daa28e02accacc2993e0becb7af33b80c"
+    },
+    {
+      "path": "vosk-model-small-ru-0.22/graph/disambig_tid.int",
+      "bytes": 25,
+      "sha256": "c3af3dbc5eb301c4b282480d785c04b1642a8db83210a12332e9790e50146fd2"
+    },
+    {
+      "path": "vosk-model-small-ru-0.22/graph/Gr.fst",
+      "bytes": 32288259,
+      "sha256": "189b4f67c69eb34b9d8b47b12f184665e5445667ca5264579b61c6b9eb2cef1e"
+    },
+    {
+      "path": "vosk-model-small-ru-0.22/graph/HCLr.fst",
+      "bytes": 32993810,
+      "sha256": "0b096f4676f306aa3e60d2244ef1e24c5c699b8794acf3c3946b59bcc9dca831"
+    },
+    {
+      "path": "vosk-model-small-ru-0.22/graph/phones/word_boundary.int",
+      "bytes": 2166,
+      "sha256": "23081404fe1cc7338c013a4beec133637147d60472c06ab64ff88ee3d028a7b5"
+    },
+    {
+      "path": "vosk-model-small-ru-0.22/ivector/final.dubm",
+      "bytes": 168048,
+      "sha256": "7dffe22bd992d7274fba925632bded4756d82dfd9b962d3c703110251fdf35b8"
+    },
+    {
+      "path": "vosk-model-small-ru-0.22/ivector/final.ie",
+      "bytes": 9927287,
+      "sha256": "94f2558d00fe199ac01409281352eb16707ec075baaf9cc0d7b53011583cfa0e"
+    },
+    {
+      "path": "vosk-model-small-ru-0.22/ivector/final.mat",
+      "bytes": 44975,
+      "sha256": "956577d396b636fe359b4321f10df5ed6a76bdfdec366b4a2b7d3242e524f04f"
+    },
+    {
+      "path": "vosk-model-small-ru-0.22/ivector/global_cmvn.stats",
+      "bytes": 1077,
+      "sha256": "c600cbf4acfbfac99d587040d48dc31129cd635b112ff15bfa2e9d3b0cece1f8"
+    },
+    {
+      "path": "vosk-model-small-ru-0.22/ivector/online_cmvn.conf",
+      "bytes": 95,
+      "sha256": "a2f3571754b64297cb7efb2e7ca3df61995c5a45fcbb97188f90613552bb2dfe"
+    },
+    {
+      "path": "vosk-model-small-ru-0.22/ivector/splice.conf",
+      "bytes": 35,
+      "sha256": "9f0c5f7c82d18eaf25d8bce470efa9f7741f88411fe428774bc0a9bb69a24756"
+    },
+    {
+      "path": "vosk-linia-short-turns/README",
+      "bytes": 660,
+      "sha256": "b662517cacda14945e159538d6dd8faff23bd706e024c4fb338b6013c9939b9e"
+    },
+    {
+      "path": "vosk-linia-short-turns/am/final.mdl",
+      "bytes": 15862383,
+      "sha256": "36d67b53dc90d96ea48097f9e17e7c5937689ad76cb8bed25091317bbaf25919"
+    },
+    {
+      "path": "vosk-linia-short-turns/conf/mfcc.conf",
+      "bytes": 131,
+      "sha256": "1e2228006d01d805ad1c267fee9f79709ca87ac51bd82b0e3f5c69ba543f0fc4"
+    },
+    {
+      "path": "vosk-linia-short-turns/conf/model.conf",
+      "bytes": 291,
+      "sha256": "95918c6fd85abbb1d3b4b9d4ac502daa5abce364c1ad7026f3922e7e4a21d281"
+    },
+    {
+      "path": "vosk-linia-short-turns/graph/disambig_tid.int",
+      "bytes": 25,
+      "sha256": "c3af3dbc5eb301c4b282480d785c04b1642a8db83210a12332e9790e50146fd2"
+    },
+    {
+      "path": "vosk-linia-short-turns/graph/Gr.fst",
+      "bytes": 32288259,
+      "sha256": "189b4f67c69eb34b9d8b47b12f184665e5445667ca5264579b61c6b9eb2cef1e"
+    },
+    {
+      "path": "vosk-linia-short-turns/graph/HCLr.fst",
+      "bytes": 32993810,
+      "sha256": "0b096f4676f306aa3e60d2244ef1e24c5c699b8794acf3c3946b59bcc9dca831"
+    },
+    {
+      "path": "vosk-linia-short-turns/graph/phones/word_boundary.int",
+      "bytes": 2166,
+      "sha256": "23081404fe1cc7338c013a4beec133637147d60472c06ab64ff88ee3d028a7b5"
+    },
+    {
+      "path": "vosk-linia-short-turns/ivector/final.dubm",
+      "bytes": 168048,
+      "sha256": "7dffe22bd992d7274fba925632bded4756d82dfd9b962d3c703110251fdf35b8"
+    },
+    {
+      "path": "vosk-linia-short-turns/ivector/final.ie",
+      "bytes": 9927287,
+      "sha256": "94f2558d00fe199ac01409281352eb16707ec075baaf9cc0d7b53011583cfa0e"
+    },
+    {
+      "path": "vosk-linia-short-turns/ivector/final.mat",
+      "bytes": 44975,
+      "sha256": "956577d396b636fe359b4321f10df5ed6a76bdfdec366b4a2b7d3242e524f04f"
+    },
+    {
+      "path": "vosk-linia-short-turns/ivector/global_cmvn.stats",
+      "bytes": 1077,
+      "sha256": "c600cbf4acfbfac99d587040d48dc31129cd635b112ff15bfa2e9d3b0cece1f8"
+    },
+    {
+      "path": "vosk-linia-short-turns/ivector/online_cmvn.conf",
+      "bytes": 95,
+      "sha256": "a2f3571754b64297cb7efb2e7ca3df61995c5a45fcbb97188f90613552bb2dfe"
+    },
+    {
+      "path": "vosk-linia-short-turns/ivector/splice.conf",
+      "bytes": 35,
+      "sha256": "9f0c5f7c82d18eaf25d8bce470efa9f7741f88411fe428774bc0a9bb69a24756"
+    },
+    {
+      "path": "t-one/model.onnx",
+      "bytes": 144193702,
+      "sha256": "5ded080e2a6c86ecc11bcb0902d77524eb3e8b0844cb0c0754347f5aafb4dabc"
+    },
+    {
+      "path": "t-one/tokens.txt",
+      "bytes": 202,
+      "sha256": "27f7b3ba2096c572375fba1a6b29af1f80d86e08a329940612908112695f97e0"
+    },
+    {
+      "path": "t-one/LICENSE",
+      "bytes": 553,
+      "sha256": "c8e6ecb86af681d9815d1ada7b1a7780ea5e5cb68a5df94fc800adab1a6ce027"
+    },
+    {
+      "path": "t-one/README.md",
+      "bytes": 126,
+      "sha256": "13da1cf18473853706b9b512ec32d572a1a70a264b18bf31cb8391564b22c433"
+    },
+    {
+      "path": "piper-files/vits-piper-ru_RU-dmitri-medium/ru_RU-dmitri-medium.onnx",
+      "bytes": 63149192,
+      "sha256": "f98e751ed00b34b3e1b09ff8c3a7cfbd620fc24777e500e1605e10e7bbb86ea2"
+    },
+    {
+      "path": "piper-files/vits-piper-ru_RU-dmitri-medium/ru_RU-dmitri-medium.onnx.json",
+      "bytes": 4824,
+      "sha256": "667ef3117bc642c2892dff7690d8bdc8ca4228aeaa783b2dc1416df632855e0d"
+    },
+    {
+      "path": "piper-files/vits-piper-ru_RU-dmitri-medium/tokens.txt",
+      "bytes": 907,
+      "sha256": "2619c1a9de1bcf928162f40c583caf39368cfd6b2340c7bcad51dc634411ec36"
+    },
+    {
+      "path": "piper-files/vits-piper-ru_RU-dmitri-medium/MODEL_CARD",
+      "bytes": 276,
+      "sha256": "56440cd6a7f0789669f53989b1c0ea244e335c2533fdb1fa8bac60e57205908e"
+    }
+  ]
+}
