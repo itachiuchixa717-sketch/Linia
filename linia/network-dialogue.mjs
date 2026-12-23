@@ -11,6 +11,7 @@ const tether = /(?:разда[чю]|точк\p{L}* доступа|режим м�
 const same = /(?:один и тот же|одн\p{L}* и т\p{L}* же|т\p{L}* же|одном|одной|общ\p{L}*|оба|обоих|одинаков)/u
 const otherSites = /(?:(?:остальн|друг|проч)\p{L}* (?:сайт|страниц)|(?:сайт|страниц)\p{L}* (?:кроме|помимо)|например.*(?:поиск|яндекс|гугл)|поисковик)/u
 const alternativeBrowser = /(?:(?:друг|втор)\p{L}* браузер|инкогнито|приватн\p{L}* окн|чист\p{L}* профил)/u
+const privateWindow = /(?:инкогнито|приватн\p{L}* окн)/u
 const cache = /(?:к[еэ]ш|куки|cookie)/u
 const extension = /(?:расширени|плагин|блокировщик)/u
 const error = /(?:ошибк|код (?:сбо|ответ)|err_|dns_probe|сертификат|[45]\d\d)/u
@@ -143,7 +144,7 @@ function stateFor(text, history) {
         continue
       }
       if (alt && result) {
-        d.browser = {device:current, result, network:currentNet}
+        d.browser = {device:current, result, network:currentNet, kind:privateWindow.test(phrase) ? "private" : "alternative"}
         continue
       }
       if (error.test(phrase) && !/какая|какой|подскаж|что за/u.test(phrase)) d.errorKnown = true
@@ -185,6 +186,7 @@ function decide(facts) {
   if (facts.correctionPending) return { intent:'clarify-correction', net, affected }
   if (facts.browser?.result === 'works' && facts.browser.device && failed.some(x => x.device === facts.browser.device &&
       (!facts.browser.network || x.network === facts.browser.network))) {
+    if (facts.browser.kind === 'private') return { intent:facts.extensionsTried ? 'private-window-error' : 'private-window-followup', net, affected:facts.browser.device }
     return { intent:facts.extensionsTried ? 'browser-error' : 'browser-isolation', net, affected:facts.browser.device }
   }
   if (sameContrast) {
@@ -221,6 +223,8 @@ function compose({intent,net,affected}) {
   const questions = {
     'clarify-correction':'Уточните, пожалуйста: на каком устройстве и при каком подключении сайт сейчас не открывается?',
     'browser-isolation':'В другом браузере сайт открывается. Если открыть проблемный браузер в приватном окне без расширений, сайт загрузится?',
+    'private-window-followup':'В приватном окне сайт открывается. Уже проверяли, открывается ли он в обычном окне без расширений?',
+    'private-window-error':'В приватном окне сайт открывается. Что именно показывает страница в обычном окне?',
     'browser-error':'Другой браузер работает. Какую ошибку показывает именно проблемный браузер?',
     'other-browser':`При том же подключении на другом устройстве сайт работает. А на устройстве «${device}» он открывается в другом браузере?`,
     'device-error':'Сайт не открывается в нескольких браузерах на одном устройстве. Что именно показывает страница вместо сайта?',
