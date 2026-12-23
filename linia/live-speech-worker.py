@@ -30,6 +30,7 @@ with contextlib.redirect_stdout(sys.stderr):
         torch.set_num_interop_threads(1)
         model=torch.package.PackageImporter(str(LAB/'sil56'/'v5_6_ru.pt')).load_pickle('tts_models','model')
         model.to(torch.device('cpu'))
+        tts_warmed=False
     else:
         raise ValueError('unsupported mode')
 output({'ready':True})
@@ -133,11 +134,24 @@ def asr(cmd):
     raise ValueError('invalid ASR operation')
 
 def tts(cmd):
+    global tts_warmed
+    # Model loading does not execute the synthesis graph. An explicit prepare
+    # request executes one harmless synthetic utterance using exactly the same
+    # Silero voice/rate, then discards it. No audio or text is saved or played.
+    if cmd.get('warmup') is True:
+        if set(cmd)!= {'warmup'}:
+            raise ValueError('invalid warmup request')
+        if not tts_warmed:
+            with torch.inference_mode():
+                model.apply_tts(text='Проверяю готовность голосовой модели.',speaker='eugene',sample_rate=24000)
+            tts_warmed=True
+        return {'warmed':True}
     text=cmd['text']
     if not isinstance(text,str) or not text.strip() or len(text)>800:
         raise ValueError('invalid reply')
     with torch.inference_mode():
         audio=model.apply_tts(text=text,speaker='eugene',sample_rate=24000)
+    tts_warmed=True
     pcm=(audio.detach().cpu().clamp(-1,1)*32767).to(torch.int16).numpy().astype('<i2').tobytes()
     if not pcm or len(pcm)>24000*2*90:
         raise ValueError('invalid rendered audio')

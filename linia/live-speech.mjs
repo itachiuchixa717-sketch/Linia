@@ -166,8 +166,9 @@ export function createLiveSpeech({origin,lab=join(process.env.LOCALAPPDATA||'','
         if(!avail.asr||!avail.tts||closed){json(res,503,{error:'local speech unavailable'});return true}
         if(!preparing){
           // Explicit preparation only. Sequential initialization avoids model
-          // loads contending for CPU. No microphone/audio/text is used here.
-          const task=(async()=>{await asr.prepare();if(closed)throw Error('closed');await tts.prepare()})()
+          // loads contending for CPU. TTS executes one synthetic warm-up on
+          // the existing voice; the worker discards the generated samples.
+          const task=(async()=>{await asr.prepare();if(closed)throw Error('closed');const warmed=await tts.run({warmup:true});if(warmed.warmed!==true)throw Error('tts warmup failed')})()
           preparing=task.finally(()=>{preparing=null})
         }
         await preparing
