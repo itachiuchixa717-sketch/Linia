@@ -79,21 +79,87 @@ function json(res,status,value){
   res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
   res.end(JSON.stringify(value))
 }
-export function createLiveSpeech({origin,lab=join(process.env.LOCALAPPDATA||'','LiniaLab')}={}){
+export function createLiveSpeech({origin,lab=join(process.env.LOCALAPPDATA||'','LiniaLab'),streaming=false,workerFactory=speechWorker}={}){
   if(!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin||''))throw Error('loopback origin required')
   const files=paths(lab), availability=()=>({asr:existsSync(files.asr)&&existsSync(files.vosk),tts:existsSync(files.tts)&&existsSync(files.silero)})
   let active=false,preparing=null,closed=false
-  const asr=speechWorker('asr',files.asr,lab),tts=speechWorker('tts',files.tts,lab)
+  const asr=workerFactory('asr',files.asr,lab),tts=workerFactory('tts',files.tts,lab)
+  let stream=null,streamExpiry=null,streamOperation=null
+  function clearStream(stopWorker=false){
+    clearTimeout(streamExpiry);streamExpiry=null;stream=null
+    if(stopWorker)asr.stop('speech-stream-cancelled')
+  }
+  function renewStream(){
+    clearTimeout(streamExpiry)
+    streamExpiry=setTimeout(()=>clearStream(true),20000)
+    streamExpiry.unref()
+  }
+  async function handleStream(req,res){
+    const token=req.headers['x-linia-stream'], op=req.headers['x-linia-action']
+    if(typeof token!=='string'||!/^[-a-zA-Z0-9]{8,80}$/.test(token)||!['chunk','final','cancel'].includes(op)){
+      json(res,400,{error:'invalid stream operation'});return true
+    }
+    if(req.headers['content-type']!=='application/octet-stream'){
+      json(res,400,{error:'PCM format'});return true
+    }
+    if(op==='cancel'){
+      try{
+        await body(req,0)
+        if(stream?.token===token){
+          const pending=streamOperation
+          clearStream(true)
+          if(pending)await pending.catch(()=>{})
+        }
+        json(res,200,{cancelled:true})
+      }catch{json(res,400,{error:'invalid cancel'})}
+      return true
+    }
+    if(active||stream&&stream.token!==token){json(res,409,{error:'local speech busy'});return true}
+    if(!availability().asr||closed){json(res,503,{error:'local Vosk unavailable'});return true}
+    if(op==='chunk'&&!stream)stream={token,size:0}
+    if(stream?.token!==token){json(res,409,{error:'no active stream'});return true}
+    const work=(async()=>{
+      active=true;clearTimeout(streamExpiry)
+      try{
+        if(preparing)await preparing
+        if(closed)throw Error('closed')
+        if(op==='chunk'){
+          const pcm=await body(req,32000)
+          if(!pcm.length||pcm.length%2)throw Error('invalid PCM chunk')
+          if(stream?.token!==token||stream.size+pcm.length>MAX_PCM)throw Error('invalid stream size')
+          const expected=stream.size+pcm.length
+          const result=await asr.run({op:'chunk',id:token,pcm:pcm.toString('base64')})
+          if(stream?.token!==token||result.received!==expected)throw Error('stream cancelled or invalid acknowledgement')
+          stream.size=expected;renewStream()
+          json(res,200,{received:expected})
+        }else{
+          await body(req,0)
+          if(stream?.token!==token||stream.size<8000)throw Error('incomplete stream')
+          const {text,confidence,uncertain,alternate,dual}=await asr.run({op:'final',id:token})
+          if(stream?.token!==token)throw Error('stream cancelled')
+          clearStream()
+          json(res,200,{text,confidence,uncertain,alternate,dual,streamed:true})
+        }
+      }catch{
+        if(stream?.token===token)clearStream(true)
+        if(!res.headersSent)json(res,503,{error:'local recognition stream unavailable'})
+      }finally{active=false}
+    })()
+    streamOperation=work
+    try{await work}finally{if(streamOperation===work)streamOperation=null}
+    return true
+  }
   async function handle(req,res){
     const target=new URL(req.url,origin)
-    if(!['/live-status','/live-asr','/live-tts','/live-prepare'].includes(target.pathname))return false
+    if(!['/live-status','/live-asr','/live-tts','/live-prepare',...(streaming?['/live-asr-stream']:[])].includes(target.pathname))return false
     if(req.headers.host!==new URL(origin).host||req.headers['sec-fetch-site']==='cross-site'||(req.headers.origin&&req.headers.origin!==origin)){
       json(res,403,{error:'origin'});return true
     }
-    if(req.method==='GET'&&target.pathname==='/live-status'){json(res,200,availability());return true}
+    if(req.method==='GET'&&target.pathname==='/live-status'){json(res,200,{...availability(),...(streaming?{streaming:true}:{})});return true}
     if(req.method!=='POST'||req.headers.origin!==origin||target.pathname==='/live-status'){json(res,403,{error:'origin/method'});return true}
+    if(target.pathname==='/live-asr-stream')return handleStream(req,res)
     if(target.pathname==='/live-prepare'){
-      if(active){json(res,409,{error:'local speech busy'});return true}
+      if(active||stream){json(res,409,{error:'local speech busy'});return true}
       try{
         await body(req,0)
         const avail=availability()
@@ -109,7 +175,13 @@ export function createLiveSpeech({origin,lab=join(process.env.LOCALAPPDATA||'','
       }catch{if(!res.headersSent)json(res,503,{error:'local speech preparation failed'})}
       return true
     }
-    if(active){json(res,409,{error:'local speech busy'});return true}
+    // Legacy batch recovery can atomically abandon its own failed stream.
+    // The origin and random stream token must match; never preempt another turn.
+    if(stream&&target.pathname==='/live-asr'&&req.headers['x-linia-stream']===stream.token){
+      const pending=streamOperation;clearStream(true)
+      if(pending)await pending.catch(()=>{})
+    }
+    if(active||stream){json(res,409,{error:'local speech busy'});return true}
     active=true
     try{
       const avail=availability()
@@ -134,5 +206,5 @@ export function createLiveSpeech({origin,lab=join(process.env.LOCALAPPDATA||'','
     finally{active=false}
     return true
   }
-  return {handle,close(){closed=true;asr.stop();tts.stop()}}
+  return {handle,close(){closed=true;clearStream();asr.stop();tts.stop()}}
 }

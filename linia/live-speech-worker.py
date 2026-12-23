@@ -34,40 +34,103 @@ with contextlib.redirect_stdout(sys.stderr):
         raise ValueError('unsupported mode')
 output({'ready':True})
 
+class ASRSession:
+    """Incremental dual ASR. Stores only decoder state and <250ms pending PCM."""
+    def __init__(self, strict_dual=False):
+        self.strict_dual=strict_dual
+        self.rec=KaldiRecognizer(model,16000)
+        self.rec.SetWords(True)
+        self.rows=[]
+        self.pending=b''
+        self.size=0
+        self.stream=None
+        if dual is not None:
+            try: self.stream=dual.create_stream()
+            except Exception:
+                if self.strict_dual: raise
+
+    def feed(self, raw):
+        if not raw or len(raw)%2 or self.size+len(raw)>384000:
+            raise ValueError('invalid audio chunk')
+        previous_samples=self.size//2
+        self.size+=len(raw)
+        self.pending+=raw
+        # Identical Vosk packet boundaries to the old complete-utterance path.
+        while len(self.pending)>=8000:
+            chunk,self.pending=self.pending[:8000],self.pending[8000:]
+            if self.rec.AcceptWaveform(chunk): self.rows.append(json.loads(self.rec.Result()))
+        if self.stream is not None:
+            try:
+                # Preserve global 16kHz -> 8kHz conversion phase across chunks.
+                samples=np.frombuffer(raw,dtype='<i2')[previous_samples%2::2].astype(np.float32)/32768
+                if len(samples): self.stream.accept_waveform(8000,samples)
+                while dual.is_ready(self.stream): dual.decode_stream(self.stream)
+            except Exception:
+                self.stream=None
+                if self.strict_dual: raise
+
+    def finish(self):
+        if self.size<8000:
+            raise ValueError('invalid utterance length')
+        if self.pending and self.rec.AcceptWaveform(self.pending):
+            self.rows.append(json.loads(self.rec.Result()))
+        self.pending=b''
+        self.rows.append(json.loads(self.rec.FinalResult()))
+        text=' '.join(r.get('text','') for r in self.rows).strip()
+        words=[w for r in self.rows for w in r.get('result',[])]
+        confidence=round(sum(w['conf'] for w in words)/len(words),3) if words else None
+        alternate=''
+        if self.stream is not None:
+            try:
+                self.stream.accept_waveform(8000,np.zeros(10560,dtype=np.float32))
+                self.stream.input_finished()
+                while dual.is_ready(self.stream): dual.decode_stream(self.stream)
+                alternate=dual.get_result(self.stream).lower().strip()
+            except Exception:
+                if self.strict_dual: raise
+                alternate=''
+        uncertain=not text or confidence is None or confidence<.78 or any(w['conf']<.55 for w in words)
+        if alternate:
+            # Even high-confidence recognition can lose a negation, number or key product word.
+            norm=lambda s: ' '.join(re.findall(r'[а-яa-z0-9]+',s.lower().replace('ё','е')))
+            uncertain=uncertain or norm(text)!=norm(alternate)
+        return {'text':text or alternate,'confidence':confidence,'uncertain':uncertain,'alternate':alternate,'dual':bool(dual)}
+
+active_stream=None
+active_stream_id=None
 def asr(cmd):
-    raw=base64.b64decode(cmd['pcm'],validate=True)
-    if len(raw)<8000 or len(raw)>384000 or len(raw)%2:
-        raise ValueError('invalid utterance length')
-    rec=KaldiRecognizer(model,16000)
-    rec.SetWords(True)
-    rows=[]
-    for offset in range(0,len(raw),8000):
-        if rec.AcceptWaveform(raw[offset:offset+8000]):
-            rows.append(json.loads(rec.Result()))
-    rows.append(json.loads(rec.FinalResult()))
-    text=' '.join(r.get('text','') for r in rows).strip()
-    words=[w for r in rows for w in r.get('result',[])]
-    confidence=round(sum(w['conf'] for w in words)/len(words),3) if words else None
-    alternate=''
-    if dual is not None:
-        try:
-            stream=dual.create_stream()
-            samples=np.frombuffer(raw,dtype='<i2')[::2].astype(np.float32)/32768
-            stream.accept_waveform(8000,samples)
-            stream.accept_waveform(8000,np.zeros(10560,dtype=np.float32))
-            stream.input_finished()
-            while dual.is_ready(stream):
-                dual.decode_stream(stream)
-            alternate=dual.get_result(stream).lower().strip()
-        except Exception:
-            alternate=''
-    uncertain=not text or confidence is None or confidence<.78 or any(w['conf']<.55 for w in words)
-    if alternate:
-        # Even high-confidence recognition can lose a negation, number or key product word.
-        # Show a confirmation prompt rather than silently choose one differing transcript.
-        norm=lambda s: ' '.join(re.findall(r'[а-яa-z0-9]+',s.lower().replace('ё','е')))
-        uncertain=uncertain or norm(text)!=norm(alternate)
-    return {'text':text or alternate,'confidence':confidence,'uncertain':uncertain,'alternate':alternate,'dual':bool(dual)}
+    global active_stream, active_stream_id
+    op=cmd.get('op','batch')
+    if op=='batch':
+        active_stream=None
+        active_stream_id=None
+        raw=base64.b64decode(cmd['pcm'],validate=True)
+        session=ASRSession()
+        session.feed(raw)
+        return session.finish()
+    token=cmd.get('id')
+    if not isinstance(token,str) or not re.fullmatch(r'[a-zA-Z0-9-]{8,80}',token):
+        raise ValueError('invalid stream id')
+    if op=='chunk':
+        if active_stream is None:
+            active_stream=ASRSession(strict_dual=True)
+            active_stream_id=token
+        if active_stream_id!=token: raise ValueError('stream busy')
+        raw=base64.b64decode(cmd['pcm'],validate=True)
+        active_stream.feed(raw)
+        return {'received':active_stream.size}
+    if op=='final':
+        if active_stream is None or active_stream_id!=token: raise ValueError('no active stream')
+        session=active_stream
+        active_stream=None
+        active_stream_id=None
+        return session.finish()
+    if op=='cancel':
+        if active_stream_id==token:
+            active_stream=None
+            active_stream_id=None
+        return {'cancelled':True}
+    raise ValueError('invalid ASR operation')
 
 def tts(cmd):
     text=cmd['text']

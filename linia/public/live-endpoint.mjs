@@ -4,7 +4,7 @@
 export function createEndpoint({
   sampleRate, endSilenceMs=650, onsetMs=120, preRollMs=200,
   maxUtteranceMs=12000, noSpeechMs=10000, calibrationMs=160,
-  postRollMs=160, minRms=.012, noiseRatio=2.8
+  postRollMs=160, minRms=.012, noiseRatio=2.8, onCommittedPCM=null
 }={}){
   if(!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>96000)throw Error('invalid sample rate')
   const valid=(n,min,max)=>Number.isFinite(n)&&n>=min&&n<=max
@@ -16,9 +16,9 @@ export function createEndpoint({
   const onset=toSamples(onsetMs),pre=toSamples(preRollMs),max=toSamples(maxUtteranceMs)
   const end=toSamples(endSilenceMs),timeout=toSamples(noSpeechMs),calibration=toSamples(calibrationMs)
   const tail=toSamples(postRollMs), maxBlock=toSamples(500)
-  let ring,ringSize,utterance,utteranceSize,heard,voiced,silence,noise,active
+  let ring,ringSize,utterance,utteranceSize,heard,voiced,silence,noise,active,committed
   function reset(){
-    ring=[];ringSize=0;utterance=[];utteranceSize=0;heard=0;voiced=0;silence=0;noise=.003;active=false
+    ring=[];ringSize=0;utterance=[];utteranceSize=0;committed=0;heard=0;voiced=0;silence=0;noise=.003;active=false
   }
   reset()
   function trimFront(blocks,count,limit){
@@ -29,8 +29,24 @@ export function createEndpoint({
     }
     return Math.min(count,limit)
   }
+  // A growing silence can later be trimmed to post-roll. Never give the
+  // streaming decoder any samples that the batch recognizer would discard.
+  function commitPrefix(limit){
+    if(!onCommittedPCM||limit<=committed)return
+    let at=0
+    for(const block of utterance){
+      const end=at+block.length
+      if(end>committed&&at<limit){
+        onCommittedPCM(block.subarray(Math.max(0,committed-at),Math.min(block.length,limit-at)))
+      }
+      at=end
+      if(at>=limit)break
+    }
+    committed=limit
+  }
   function finish(reason){
     const limit=reason==='silence'?Math.min(max,utteranceSize-Math.max(0,silence-tail)):max
+    commitPrefix(limit)
     const blocks=[];let remaining=limit
     for(const block of utterance){
       if(remaining<=0)break
@@ -67,6 +83,7 @@ export function createEndpoint({
         active=true;silence=0
         ringSize=trimFront(ring,ringSize,pre+voiced)
         utterance=ring;utteranceSize=ringSize;ring=[];ringSize=0
+        commitPrefix(Math.min(max,utteranceSize))
         return {type:'speech'}
       }
       if(heard>=timeout){reset();return {type:'timeout'}}
@@ -76,6 +93,7 @@ export function createEndpoint({
     silence=above?0:silence+n
     if(utteranceSize>=max)return finish('max')
     if(silence>=end)return finish('silence')
+    commitPrefix(Math.min(max,utteranceSize-Math.max(0,silence-tail)))
     return null
   }
   return {push,reset}

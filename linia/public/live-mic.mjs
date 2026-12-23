@@ -15,6 +15,85 @@ export function resamplePCM(blocks,sourceRate,targetRate=16000){
   }
   return out
 }
+// Stateful equivalent of resamplePCM for prefixes committed by the VAD.
+// Preserves fractional resampling phase across 44.1k/48k audio callbacks.
+export function createPCMResampler(sourceRate,targetRate=16000){
+ let total=0,produced=0,offset=0,tail=new Float32Array(0)
+ return block=>{
+  const data=new Float32Array(tail.length+block.length)
+  data.set(tail);data.set(block,tail.length);total+=block.length
+  const limit=Math.min(targetRate*MAX_SECONDS,Math.floor(total*targetRate/sourceRate))
+  const out=new Int16Array(limit-produced)
+  for(let i=produced;i<limit;i++){
+   const start=Math.floor(i*sourceRate/targetRate),end=Math.max(start+1,Math.floor((i+1)*sourceRate/targetRate))
+   let sum=0;for(let j=start;j<end&&j<total;j++)sum+=data[j-offset]
+   const value=Math.max(-1,Math.min(1,sum/(end-start)))
+   out[i-produced]=Math.round(value*(value<0?32768:32767))
+  }
+  produced=limit
+  const next=Math.min(total,Math.floor(produced*sourceRate/targetRate))
+  tail=data.slice(next-offset);offset=next
+  return out
+ }
+}
+
+// One bounded loopback stream per utterance. Recognition never triggers a
+// response or a CRM write until the finalized dual-ASR result is received.
+export function createLiveASRStream({sampleRate,request=fetch,id=globalThis.crypto?.randomUUID?.()||('stream-'+Date.now()+'-'+Math.random().toString(36).slice(2))}){
+ const resample=createPCMResampler(sampleRate)
+ const controller=new AbortController()
+ let pending=[],count=0,received=0,sent=false,failed=false,closed=false,queue=Promise.resolve(),cancelPromise=null
+ function flush(){
+  if(!count||failed||closed){pending=[];count=0;return}
+  const pcm=new Int16Array(count);let at=0
+  for(const part of pending){pcm.set(part,at);at+=part.length}
+  pending=[];count=0
+  // At most 12s of audio queued; each request is acknowledged before the next.
+  queue=queue.then(async()=>{
+   if(closed||failed)return
+   try{
+    sent=true
+    const response=await post('chunk',pcm)
+    if(!response.ok)throw Error('stream chunk unavailable')
+    const result=await response.json()
+    received+=pcm.byteLength
+    if(result.received!==received)throw Error('stream acknowledgement mismatch')
+   }catch{failed=true}
+  })
+ }
+ function post(action,body=new Uint8Array(0)){
+  return request('/live-asr-stream',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Linia-Stream':id,'X-Linia-Action':action},body,signal:action==='cancel'?AbortSignal.timeout(6000):AbortSignal.any([controller.signal,AbortSignal.timeout(10000)]),...(action==='cancel'?{keepalive:true}:{})})
+ }
+ function cancel(){
+  if(cancelPromise)return cancelPromise
+  closed=true;pending=[];count=0;controller.abort()
+  cancelPromise=sent?post('cancel').catch(()=>{}):Promise.resolve()
+  return cancelPromise
+ }
+ return {
+  id,
+  push(block){
+   if(closed||failed)return
+   const part=resample(block)
+   if(part.length){pending.push(part);count+=part.length}
+   if(count>=4000)flush()
+  },
+  async finish(){
+   if(closed)return null
+   flush();await queue
+   if(failed||closed||received<8000){await cancel();return null}
+   try{
+    const response=await post('final')
+    if(!response.ok)throw Error('stream final unavailable')
+    const result=await response.json()
+    if(result.streamed!==true||typeof result.text!=='string')throw Error('incomplete stream result')
+    closed=true;return result
+   }catch{await cancel();return null}
+  },
+  cancel
+ }
+}
+
 // ASR outputs that differ only by a leading greeting/filler are equivalent.
 export function resolveRecognition(result, {readOnlyConsensus=()=>false}={}){
  const text=String(result?.text||'').trim(),alternate=String(result?.alternate||'').trim()
@@ -70,7 +149,7 @@ export function wireVoicePrepare({button,status,request=fetch}){
  })
 }
 export function wireLiveMic({button,status,sendText,onUncertain=()=>{},beforeStart=()=>{},shouldContinue=()=>true,manualButton,playButton,readOnlyConsensus=()=>false,onTiming=()=>{}}){
- let mode=null,phase='idle',generation=0,recording=null,player=null,objectUrl=null,controller=null
+ let mode=null,phase='idle',generation=0,recording=null,player=null,objectUrl=null,controller=null,streamCapable=false,streamingTurn=null
  const message=text=>{status.textContent=text}
  function controls(){
   button.textContent=mode?'Завершить разговор':'Начать разговор'
@@ -98,8 +177,9 @@ export function wireLiveMic({button,status,sendText,onUncertain=()=>{},beforeSta
  }
  function stop(text='Разговор завершён. Микрофон выключен.'){
   generation++;mode=null;controller?.abort();controller=null
+  if(streamingTurn){void streamingTurn.cancel();streamingTurn=null}
   const r=recording;recording=null
-  if(r){r.blocks.length=0;void releaseCapture(r)}
+  if(r){r.blocks.length=0;void r.liveStream?.cancel();void releaseCapture(r)}
   clearPlayer();phaseTo('idle',text)
  }
  async function continueListening(id){
@@ -148,17 +228,28 @@ export function wireLiveMic({button,status,sendText,onUncertain=()=>{},beforeSta
   phaseTo('processing','Распознаю локально. Микрофон выключен.')
   const timing={endpointMs,identifiedAt:performance.now()}
   const pcm=resamplePCM(blocks,r.rate)
-  // All raw audio is discarded locally before awaiting recognition.
+  // The bounded PCM copy exists only for batch fallback; raw input blocks
+  // are released locally before awaiting recognition.
   blocks.length=0;r.blocks.length=0
   await releaseCapture(r)
   if(!current(id))return
   try{
-   if(pcm.length<4000){if(mode==='continuous')await continueListening(id);else stop('Реплика слишком короткая.');return}
+   if(pcm.length<4000){await r.liveStream?.cancel();if(mode==='continuous')await continueListening(id);else stop('Реплика слишком короткая.');return}
    controller=new AbortController()
    const asrStarted=performance.now()
-   const recognized=await fetch('/live-asr',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:pcm,signal:AbortSignal.any([controller.signal,AbortSignal.timeout(60000)])})
-   if(!recognized.ok)throw Error('Распознавание недоступно')
-   const result=await recognized.json()
+   let result=null
+   if(r.liveStream){
+    streamingTurn=r.liveStream
+    result=await r.liveStream.finish()
+    if(streamingTurn===r.liveStream)streamingTurn=null
+   }
+   if(!current(id))return
+   if(!result){
+    const recognized=await fetch('/live-asr',{method:'POST',headers:{'Content-Type':'application/octet-stream',...(r.liveStream?{'X-Linia-Stream':r.liveStream.id}:{})},body:pcm,signal:AbortSignal.any([controller.signal,AbortSignal.timeout(60000)])})
+    if(!recognized.ok)throw Error('Распознавание недоступно')
+    result=await recognized.json()
+   }
+   timing.asrMode=result.streamed?'stream':'batch'
    timing.asrMs=Math.round(performance.now()-asrStarted)
    if(!current(id))return
    const decisionStarted=performance.now()
@@ -187,8 +278,9 @@ export function wireLiveMic({button,status,sendText,onUncertain=()=>{},beforeSta
    const source=context.createMediaStreamSource(stream),processor=context.createScriptProcessor(4096,1,1),mute=context.createGain()
    mute.gain.value=0
    const rate=context.sampleRate
-   const endpoint=mode==='continuous'?createEndpoint({sampleRate:rate,endSilenceMs:550}):null
-   const r=recording={id,stream,context,source,processor,rate,blocks:[],samples:0,endpoint}
+   const liveStream=streamCapable&&mode==='continuous'?createLiveASRStream({sampleRate:rate}):null
+   const endpoint=mode==='continuous'?createEndpoint({sampleRate:rate,endSilenceMs:550,onCommittedPCM:liveStream?block=>liveStream.push(block):null}):null
+   const r=recording={id,stream,context,source,processor,rate,blocks:[],samples:0,endpoint,liveStream}
    processor.onaudioprocess=e=>{
     if(recording!==r||!current(id)||phase!=='listening')return
     const input=e.inputBuffer.getChannelData(0)
@@ -222,6 +314,7 @@ export function wireLiveMic({button,status,sendText,onUncertain=()=>{},beforeSta
    const capability=await fetch('/live-status',{cache:'no-store'}).then(r=>r.json())
    if(!current(id))return
    if(!capability.asr||!capability.tts)throw Error('Локальные Vosk или Silero не установлены; продолжите текстом.')
+   streamCapable=capability.streaming===true
    await capture(id)
   }catch(error){if(current(id))stop(error.message||'Не удалось начать разговор.')}
  }
