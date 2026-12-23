@@ -116,3 +116,13 @@ export function saveLocalCard(journal,card) {
     throw Error('Разрешены только учебные карточки.')
   return [card,...journal.filter(x=>x.id!==card.id)].slice(0,100)
 }
+
+/** Only match the exact completed synthetic scenario, including all FAQ source IDs. */
+export function chooseRecording(call,recordings,compact=[]){
+ if(!call||!call.ended||!Array.isArray(recordings)||!Array.isArray(compact))return null
+ const match=recordings.find(r=>r.caseId===call.caseId&&Array.isArray(r.segments)&&r.segments.length===call.turns.length&&r.segments.every((s,i)=>s.speaker===call.turns[i].speaker&&s.text===call.turns[i].text&&(s.source||null)===(call.turns[i].source||null)))
+ const caseNum=/^DEMO-CALL-00([123])$/.exec(call.caseId)?.[1]
+ if(!match||!caseNum||match.file!==('LINIA-AUTOLOAN-CALL-0'+caseNum+'.wav'))return null
+ const compressed=compact.find(x=>x.file===match.file.replace(/\.wav$/,'.mp3')&&/^[a-f0-9]{64}$/.test(x.sha256)&&Number.isFinite(x.duration_s)&&x.duration_s>0)
+ return compressed?{file:compressed.file,duration_s:compressed.duration_s}:{file:match.file,duration_s:match.duration_s}
+}

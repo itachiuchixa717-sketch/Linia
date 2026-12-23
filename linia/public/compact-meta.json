@@ -1,0 +1,20 @@
+[
+  {
+    "file": "LINIA-AUTOLOAN-CALL-01.mp3",
+    "size": 189696,
+    "duration_s": 47.424,
+    "sha256": "66f4116ad257a6dea43a715baca0af80a121557203ff651b3d20dd978d4b6007"
+  },
+  {
+    "file": "LINIA-AUTOLOAN-CALL-02.mp3",
+    "size": 185184,
+    "duration_s": 46.296,
+    "sha256": "48ed7236ef0283d2d7107275877ce8bc2028b3fabc440f67720da5ef69cb25ac"
+  },
+  {
+    "file": "LINIA-AUTOLOAN-CALL-03.mp3",
+    "size": 182688,
+    "duration_s": 45.672,
+    "sha256": "fdc794d4903ad03baae53dc37b3c58ca2bb383c3d8c077211ef380676ca37a6b"
+  }
+]

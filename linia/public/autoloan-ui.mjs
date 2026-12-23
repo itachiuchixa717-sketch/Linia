@@ -1,4 +1,4 @@
-import {parseGuide,startCall,handleTurn,cardFor,saveLocalCard} from './autoloan.mjs'
+import {parseGuide,startCall,handleTurn,cardFor,saveLocalCard,chooseRecording} from './autoloan.mjs'
 import {demoCases} from './autoloan-cases.mjs'
 const $=id=>document.getElementById(id)
 const storage='linia-autoloan-education-journal-v1'
@@ -100,17 +100,21 @@ $('exportCards').onclick=()=>{
 
 
 // Only play a recording when *all* actual workflow turns and source IDs agree.
-let recordings=[]
+let recordings=[],compact=[]
 function updateRecording(){
  const player=$('callAudio'),label=$('audioStatus')
- const match=call&&call.ended&&recordings.find(r=>r.caseId===call.caseId&&r.segments.length===call.turns.length&&r.segments.every((s,i)=>s.speaker===call.turns[i].speaker&&s.text===call.turns[i].text&&(s.source||null)===(call.turns[i].source||null)))
- const allowed=match&&/^LINIA-AUTOLOAN-CALL-0[123]\.wav$/.test(match.file)
+ const match=chooseRecording(call,recordings,compact)
+ const allowed=!!match
  const source=allowed?'/'+match.file:''
  if(player.getAttribute('src')!==source){player.pause();if(source)player.setAttribute('src',source);else player.removeAttribute('src');player.load()}
  player.hidden=!allowed
  label.textContent=allowed?'Предварительно озвученная симуляция этого сценария · '+Math.round(match.duration_s)+' сек. Два синтетических голоса. Не живой звонок.':'Запустите один из трёх исходных сценариев. Для изменённой методички или собственного разговора готовой записи нет.'
 }
-async function loadRecordings(){try{const r=await fetch('/audio-report.json');if(r.ok)recordings=(await r.json()).calls||[]}catch{}updateRecording()}
+async function loadRecordings(){
+ try{const r=await fetch('/audio-report.json');if(r.ok)recordings=(await r.json()).calls||[]}catch{}
+ try{const r=await fetch('/compact-meta.json');if(r.ok)compact=await r.json()}catch{}
+ updateRecording()
+}
 void loadRecordings()
 
 render();void defaultGuide()

@@ -8,6 +8,10 @@ const files={
  '/autoloan-ui.mjs':['autoloan-ui.mjs','text/javascript'], '/autoloan-cases.mjs':['autoloan-cases.mjs','text/javascript'],
  '/autoloan-guide.json':['autoloan-guide.json','application/json'],
  '/audio-report.json':['audio-report.json','application/json'],
+ '/compact-meta.json':['compact-meta.json','application/json'],
+ '/LINIA-AUTOLOAN-CALL-01.mp3':['LINIA-AUTOLOAN-CALL-01.mp3','audio/mpeg'],
+ '/LINIA-AUTOLOAN-CALL-02.mp3':['LINIA-AUTOLOAN-CALL-02.mp3','audio/mpeg'],
+ '/LINIA-AUTOLOAN-CALL-03.mp3':['LINIA-AUTOLOAN-CALL-03.mp3','audio/mpeg'],
  '/LINIA-AUTOLOAN-CALL-01.wav':['LINIA-AUTOLOAN-CALL-01.wav','audio/wav'],
  '/LINIA-AUTOLOAN-CALL-02.wav':['LINIA-AUTOLOAN-CALL-02.wav','audio/wav'],
  '/LINIA-AUTOLOAN-CALL-03.wav':['LINIA-AUTOLOAN-CALL-03.wav','audio/wav']
@@ -20,8 +24,8 @@ const server=createServer(async(req,res)=>{
  if(!['GET','HEAD'].includes(req.method)||!Object.hasOwn(files,req.url)){res.writeHead(404);return res.end()}
  try{
  const [file,mime]=files[req.url],body=await readFile(new URL('public/'+file,import.meta.url))
- res.setHeader('Content-Type',mime==='audio/wav'?mime:mime+'; charset=utf-8')
- if(mime==='audio/wav'){
+ res.setHeader('Content-Type',mime.startsWith('audio/')?mime:mime+'; charset=utf-8')
+ if(mime.startsWith('audio/')){
  res.setHeader('Accept-Ranges','bytes')
  const range=req.headers.range
  if(range){

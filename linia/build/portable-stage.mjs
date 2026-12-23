@@ -8,10 +8,10 @@ const defaultRepo = fileURLToPath(new URL('../..', import.meta.url))
 const git = (repo, args, encoding) => execFileSync('git', ['-C', repo, ...args],
   { encoding, maxBuffer: 8 * 1024 * 1024, windowsHide: true })
 export const portableFiles = Object.freeze([
-  'README.md', 'DEMO-README.md', 'AUTOLOAN-DEMO.md', 'START-AUTOLOAN-DEMO.cmd', 'autoloan-demo-server.mjs', 'START-DEMO.cmd', 'direct.py', 'dispatch.mjs', 'lab.mjs', 'lab_bridge.py', 'narrate.mjs',
+  'README.md', 'DEMO-README.md', 'AUTOLOAN-DEMO.md', 'START-AUTOLOAN-DEMO.cmd', 'autoloan-demo-server.mjs', 'START-LINIA-APP.cmd', 'launch-autoloan-app.mjs', 'autoloan-demo-server-v2.mjs', 'START-DEMO.cmd', 'direct.py', 'dispatch.mjs', 'lab.mjs', 'lab_bridge.py', 'narrate.mjs',
   'narrate.py', 'network-dialogue.mjs', 'network-generation.mjs', 'phone.mjs', 'qwen.mjs', 'router.mjs', 'semantic.mjs', 'semantic.py',
   'server.mjs', 'tone.py', 'voice.mjs', 'voice.py', 'Линия.html', 'Подключение.md',
-  'public/addons.mjs', 'public/app.mjs', 'public/autoloan.html', 'public/autoloan.mjs', 'public/autoloan-ui.mjs', 'public/autoloan-cases.mjs', 'public/autoloan-guide.json', 'public/capture.mjs', 'public/demo.html',
+  'public/addons.mjs', 'public/app.mjs', 'public/autoloan.html', 'public/autoloan.mjs', 'public/autoloan-ui.mjs', 'public/autoloan-cases.mjs', 'public/autoloan-guide.json', 'public/audio-report.json', 'public/compact-meta.json', 'public/LINIA-AUTOLOAN-CALL-01.mp3', 'public/LINIA-AUTOLOAN-CALL-02.mp3', 'public/LINIA-AUTOLOAN-CALL-03.mp3', 'demo-audio/workflow-report.json', 'demo-audio/render_calls.py', 'public/capture.mjs', 'public/demo.html',
   'public/demo.mjs', 'public/engine.mjs', 'public/index.html', 'public/style.css',
   'extension/card.mjs', 'extension/engine.mjs', 'extension/manifest.json',
   'extension/panel.css', 'extension/panel.html', 'extension/panel.mjs',
