@@ -1,0 +1,111 @@
+{
+  "caseId": "net-01",
+  "mode": "baseline",
+  "voice": "windows",
+  "attemptedSteps": 4,
+  "extraCondition": true,
+  "label": "Синтетическая петля AudioSocket, PCM на стороне тестового клиента, не реальная АТС и не динамик",
+  "requestedFast": false,
+  "actualFast": false,
+  "completed": false,
+  "state": "Остановлено вручную",
+  "interruptionCount": 0,
+  "sources": [],
+  "metrics": [
+    {
+      "turn": 1,
+      "clientHeard": true,
+      "firstSoundAtTestClientMs": 903
+    },
+    {
+      "turn": 2,
+      "clientHeard": true,
+      "firstSoundAtTestClientMs": 1194
+    },
+    {
+      "turn": 3,
+      "clientHeard": true,
+      "firstSoundAtTestClientMs": 762
+    },
+    {
+      "turn": 4,
+      "clientHeard": true,
+      "firstSoundAtTestClientMs": 924
+    }
+  ],
+  "summary": {
+    "scheduledTurns": 4,
+    "capturedFrames": 2608,
+    "durationSec": 52.16,
+    "usableTimings": 4,
+    "timingMissing": 0,
+    "earlyOutput": 0,
+    "p50Ms": 913.5,
+    "p95Ms": 1194,
+    "maxMs": 1194,
+    "within1s": 3
+  },
+  "turns": [
+    {
+      "role": "operator",
+      "text": "Здравствуйте! Я виртуальный оператор первой линии. Это тестовый звонок. Чем помочь?",
+      "route": "Приветствие"
+    },
+    {
+      "role": "client",
+      "text": "гранит у не грузится телефона все нормально",
+      "uncertain": true
+    },
+    {
+      "role": "operator",
+      "text": "Я не расслышал часть фразы. Повторите, пожалуйста, последний вопрос.",
+      "route": "Проверка связи",
+      "recognitionMs": 718,
+      "decisionMs": 1,
+      "voiceMs": 149,
+      "pauseMs": 910
+    },
+    {
+      "role": "client",
+      "text": "телефон фича на мобильном интернете",
+      "uncertain": false
+    },
+    {
+      "role": "operator",
+      "text": "Уточните, пожалуйста, что вы хотели сделать и на каком шаге возникла проблема?",
+      "route": "Резерв",
+      "recognitionMs": 947,
+      "decisionMs": 2,
+      "voiceMs": 173,
+      "pauseMs": 1183
+    },
+    {
+      "role": "client",
+      "text": "подключил к тому же вай фаю теперь и тут не открывает",
+      "uncertain": false
+    },
+    {
+      "role": "operator",
+      "text": "Что именно появилось на экране? Назовите текст ошибки без личных данных.",
+      "route": "Резерв",
+      "recognitionMs": 856,
+      "decisionMs": 1,
+      "voiceMs": 166,
+      "pauseMs": 1080
+    },
+    {
+      "role": "client",
+      "text": "другие хайд и на этом вайфая открываются на обоих устройствах",
+      "uncertain": true
+    },
+    {
+      "role": "operator",
+      "text": "Я не расслышал часть фразы. Повторите, пожалуйста, последний вопрос.",
+      "route": "Проверка связи",
+      "recognitionMs": 726,
+      "decisionMs": 0,
+      "voiceMs": 156,
+      "pauseMs": 942
+    }
+  ]
+}

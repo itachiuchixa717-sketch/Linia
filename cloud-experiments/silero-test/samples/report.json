@@ -1,0 +1,85 @@
+{
+  "model": "v5_cis_base",
+  "license_source": "https://github.com/snakers4/silero-models/blob/master/LICENSE_CIS",
+  "sample_hz": 24000,
+  "torch": "2.6.0+cpu",
+  "cpu_threads": 2,
+  "seed": 417,
+  "load_ms": 357.9,
+  "scope": "Warm full PCM synthesis on cloud CPU; no playback, call timing, or listening score",
+  "median_full_pcm_ms": 124.3,
+  "probes": [
+    {
+      "file": "silero-1-greeting.wav",
+      "speaker": "ru_vika",
+      "text": "Здравствуйте! Чем могу помочь?",
+      "input": "Здр+авствуйте! Чем мог+у пом+очь?",
+      "audio_s": 2.188,
+      "full_pcm_ms": 117.2,
+      "peak": 0.605
+    },
+    {
+      "file": "silero-1-clarification.wav",
+      "speaker": "ru_vika",
+      "text": "Скажите, индикатор интернета сейчас горит или мигает?",
+      "input": "Скаж+ите, индик+атор интерн+ета сейч+ас гор+ит +или миг+ает?",
+      "audio_s": 4.037,
+      "full_pcm_ms": 141.3,
+      "peak": 0.506
+    },
+    {
+      "file": "silero-1-empathy.wav",
+      "speaker": "ru_vika",
+      "text": "Понимаю, что это неприятно. Давайте проверим статус.",
+      "input": "Поним+аю, что +это непри+ятно. Дав+айте пров+ерим ст+атус.",
+      "audio_s": 4.188,
+      "full_pcm_ms": 113.0,
+      "peak": 0.561
+    },
+    {
+      "file": "silero-1-stress.wav",
+      "speaker": "ru_vika",
+      "text": "В старом замке заклинило дверной замок. Сотрудник уже звонит мастеру.",
+      "input": "В ст+аром з+амке закл+инило дверн+ой зам+ок. Сотр+удник уж+е звон+ит м+астеру.",
+      "audio_s": 5.375,
+      "full_pcm_ms": 166.1,
+      "peak": 0.7
+    },
+    {
+      "file": "silero-2-greeting.wav",
+      "speaker": "ru_dmitriy",
+      "text": "Здравствуйте! Чем могу помочь?",
+      "input": "Здр+авствуйте! Чем мог+у пом+очь?",
+      "audio_s": 2.138,
+      "full_pcm_ms": 59.8,
+      "peak": 0.532
+    },
+    {
+      "file": "silero-2-clarification.wav",
+      "speaker": "ru_dmitriy",
+      "text": "Скажите, индикатор интернета сейчас горит или мигает?",
+      "input": "Скаж+ите, индик+атор интерн+ета сейч+ас гор+ит +или миг+ает?",
+      "audio_s": 4.375,
+      "full_pcm_ms": 156.2,
+      "peak": 0.591
+    },
+    {
+      "file": "silero-2-empathy.wav",
+      "speaker": "ru_dmitriy",
+      "text": "Понимаю, что это неприятно. Давайте проверим статус.",
+      "input": "Поним+аю, что +это непри+ятно. Дав+айте пров+ерим ст+атус.",
+      "audio_s": 4.612,
+      "full_pcm_ms": 108.5,
+      "peak": 0.637
+    },
+    {
+      "file": "silero-2-stress.wav",
+      "speaker": "ru_dmitriy",
+      "text": "В старом замке заклинило дверной замок. Сотрудник уже звонит мастеру.",
+      "input": "В ст+аром з+амке закл+инило дверн+ой зам+ок. Сотр+удник уж+е звон+ит м+астеру.",
+      "audio_s": 5.612,
+      "full_pcm_ms": 131.5,
+      "peak": 0.654
+    }
+  ]
+}

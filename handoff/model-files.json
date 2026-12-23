@@ -1,0 +1,162 @@
+[
+  {
+    "path": "qwen-local\\qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "bytes": 1117320736
+  },
+  {
+    "path": "qwen-local\\Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+    "bytes": 2497281120
+  },
+  {
+    "path": "qwen-local\\Qwen3.5-4B-Q4_K_M.gguf",
+    "bytes": 2740937888
+  },
+  {
+    "path": "mat-v2\\voxceleb_CAM++_LM.onnx",
+    "bytes": 29292449
+  },
+  {
+    "path": "mat-v2\\nn\\nn_accent\\model.onnx",
+    "bytes": 803402
+  },
+  {
+    "path": "mat-v2\\nn\\nn_accent\\vocab.txt",
+    "bytes": 140
+  },
+  {
+    "path": "mat-v2\\onnx\\cfm_cond.onnx",
+    "bytes": 11150393
+  },
+  {
+    "path": "mat-v2\\onnx\\cfm_step.onnx",
+    "bytes": 47139082
+  },
+  {
+    "path": "mat-v2\\onnx\\stage1_enc.onnx",
+    "bytes": 51388807
+  },
+  {
+    "path": "mat-v2\\onnx\\stage2_blocks.onnx",
+    "bytes": 339206353
+  },
+  {
+    "path": "mat-v2\\onnx\\stage2_prefix.onnx",
+    "bytes": 84010684
+  },
+  {
+    "path": "mat-v2\\onnx\\vocos.onnx",
+    "bytes": 54155907
+  },
+  {
+    "path": "vosk-model-small-ru-0.22\\am\\final.mdl",
+    "bytes": 15862383
+  },
+  {
+    "path": "vosk-linia-short-turns\\am\\final.mdl",
+    "bytes": 15862383
+  },
+  {
+    "path": "t-one\\model.onnx",
+    "bytes": 144193702
+  },
+  {
+    "path": "t-one\\tokens.txt",
+    "bytes": 202
+  },
+  {
+    "path": "piper-vits\\sherpa_onnx-1.12.31.dist-info\\entry_points.txt",
+    "bytes": 56
+  },
+  {
+    "path": "piper-vits\\sherpa_onnx-1.12.31.dist-info\\top_level.txt",
+    "bytes": 25
+  },
+  {
+    "path": "piper-vits\\sherpa_onnx_core-1.12.31.dist-info\\top_level.txt",
+    "bytes": 12
+  },
+  {
+    "path": "piper-runtime\\sherpa_onnx_core-1.12.31-py3-none-win_amd64.whl",
+    "bytes": 14898392
+  },
+  {
+    "path": "piper-runtime\\sherpa_onnx-1.12.31-cp314-cp314-win_amd64.whl",
+    "bytes": 2137084
+  },
+  {
+    "path": "sil56\\v5_6_ru.pt",
+    "bytes": 147664410
+  },
+  {
+    "path": "voxlock-v2\\chunk_int8.onnx",
+    "bytes": 56561266
+  },
+  {
+    "path": "voxlock-v2\\enroll.onnx",
+    "bytes": 21024406
+  },
+  {
+    "path": "audio-packages\\dpdfnet2.onnx",
+    "bytes": 10249356
+  },
+  {
+    "path": "audio-packages\\LICENSE-Silero.txt",
+    "bytes": 1075
+  },
+  {
+    "path": "audio-packages\\silero_vad-6.3-py3-none-any.whl",
+    "bytes": 7169709
+  },
+  {
+    "path": "audio-packages\\silero_vad.onnx",
+    "bytes": 2204103
+  },
+  {
+    "path": "audio-packages\\voxlock-1.3.1-py3-none-any.whl",
+    "bytes": 25105
+  },
+  {
+    "path": "e5-files\\flatbuffers-26.12.11-py3-none-any.whl",
+    "bytes": 30962
+  },
+  {
+    "path": "e5-files\\model_quantized.onnx",
+    "bytes": 118308185
+  },
+  {
+    "path": "e5-files\\onnxruntime-1.32.0-cp314-cp314-win_amd64.whl",
+    "bytes": 17123630
+  },
+  {
+    "path": "e5-files\\packaging-26.4-py3-none-any.whl",
+    "bytes": 140049
+  },
+  {
+    "path": "e5-files\\protobuf-7.37.0-cp310-abi3-win_amd64.whl",
+    "bytes": 473735
+  },
+  {
+    "path": "e5-files\\tokenizers-1.0.0-cp311-abi3-win_amd64.whl",
+    "bytes": 1838951
+  },
+  {
+    "path": "rerank-files\\model_quint8_avx2.onnx",
+    "bytes": 118620016
+  },
+  {
+    "path": "tone-files\\tone_clone_model.onnx",
+    "bytes": 127891564
+  },
+  {
+    "path": "tone-files\\tone_color_extract_model.onnx",
+    "bytes": 3257992
+  },
+  {
+    "path": "mat-gpu-mixed-v1\\cfm_step.onnx",
+    "bytes": 92023605
+  },
+  {
+    "path": "mat-gpu-mixed-v1\\stage2_blocks.onnx",
+    "bytes": 495490152
+  }
+]

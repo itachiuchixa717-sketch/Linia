@@ -1,0 +1,112 @@
+{
+  "caseId": "net-01",
+  "mode": "structured",
+  "voice": "windows",
+  "caller": "piper",
+  "attemptedSteps": 4,
+  "extraCondition": true,
+  "label": "Синтетическая петля AudioSocket, PCM на стороне тестового клиента, не реальная АТС и не динамик",
+  "requestedFast": false,
+  "actualFast": false,
+  "completed": true,
+  "state": "Разговор завершён",
+  "interruptionCount": 0,
+  "sources": [],
+  "metrics": [
+    {
+      "turn": 1,
+      "clientHeard": true,
+      "firstSoundAtTestClientMs": 1174
+    },
+    {
+      "turn": 2,
+      "clientHeard": true,
+      "firstSoundAtTestClientMs": 1094
+    },
+    {
+      "turn": 3,
+      "clientHeard": true,
+      "firstSoundAtTestClientMs": 943
+    },
+    {
+      "turn": 4,
+      "clientHeard": true,
+      "firstSoundAtTestClientMs": 977
+    }
+  ],
+  "summary": {
+    "scheduledTurns": 4,
+    "capturedFrames": 3066,
+    "durationSec": 61.32,
+    "usableTimings": 4,
+    "timingMissing": 0,
+    "earlyOutput": 0,
+    "p50Ms": 1035.5,
+    "p95Ms": 1174,
+    "maxMs": 1174,
+    "within1s": 2
+  },
+  "turns": [
+    {
+      "role": "operator",
+      "text": "Здравствуйте! Я виртуальный оператор первой линии. Это тестовый звонок. Чем помочь?",
+      "route": "Приветствие"
+    },
+    {
+      "role": "client",
+      "text": "ранив и на ноги не грузится а в телефона все нормально",
+      "uncertain": false
+    },
+    {
+      "role": "operator",
+      "text": "Уточните, пожалуйста, что вы хотели сделать и на каком шаге возникла проблема?",
+      "route": "Резерв",
+      "recognitionMs": 966,
+      "decisionMs": 3,
+      "voiceMs": 178,
+      "pauseMs": 1194
+    },
+    {
+      "role": "client",
+      "text": "телефон сейчас на мобильном интернете",
+      "uncertain": false
+    },
+    {
+      "role": "operator",
+      "text": "Что именно появилось на экране? Назовите текст ошибки без личных данных.",
+      "route": "Резерв",
+      "recognitionMs": 855,
+      "decisionMs": 1,
+      "voiceMs": 166,
+      "pauseMs": 1079
+    },
+    {
+      "role": "client",
+      "text": "подключи к тому же вай фаю тебя и тут не открывается",
+      "uncertain": false
+    },
+    {
+      "role": "operator",
+      "text": "Пока не нашёл подтверждённого решения. Оставлю вопрос открытым. Можете назвать продукт или раздел, чтобы продолжить поиск?",
+      "route": "Резерв",
+      "recognitionMs": 766,
+      "decisionMs": 0,
+      "voiceMs": 164,
+      "pauseMs": 989
+    },
+    {
+      "role": "client",
+      "text": "торги сайта на этом открывается на обоих устройствах",
+      "uncertain": false
+    },
+    {
+      "role": "operator",
+      "text": "Пока не нашёл подтверждённого решения. Оставлю вопрос открытым. Можете назвать продукт или раздел, чтобы продолжить поиск?",
+      "route": "Резерв",
+      "recognitionMs": 706,
+      "decisionMs": 2,
+      "voiceMs": 153,
+      "pauseMs": 921
+    }
+  ]
+}

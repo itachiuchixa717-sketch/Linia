@@ -1,0 +1,124 @@
+{
+  "caseId": "network-clear-local",
+  "mode": "structured",
+  "voice": "windows",
+  "caller": "piper",
+  "attemptedSteps": 4,
+  "extraCondition": false,
+  "label": "Синтетическая петля AudioSocket, PCM на стороне тестового клиента, не реальная АТС и не динамик",
+  "requestedFast": false,
+  "actualFast": false,
+  "completed": true,
+  "state": "Разговор завершён",
+  "interruptionCount": 0,
+  "modelWarm": null,
+  "sources": [
+    {
+      "source": "structured"
+    },
+    {
+      "source": "structured"
+    }
+  ],
+  "metrics": [
+    {
+      "turn": 1,
+      "clientHeard": true,
+      "firstSoundAtTestClientMs": 1036
+    },
+    {
+      "turn": 2,
+      "clientHeard": true,
+      "firstSoundAtTestClientMs": 1056
+    },
+    {
+      "turn": 3,
+      "clientHeard": true,
+      "firstSoundAtTestClientMs": 1105
+    },
+    {
+      "turn": 4,
+      "clientHeard": true,
+      "firstSoundAtTestClientMs": 1535
+    }
+  ],
+  "summary": {
+    "scheduledTurns": 4,
+    "capturedFrames": 2627,
+    "durationSec": 52.54,
+    "usableTimings": 4,
+    "timingMissing": 0,
+    "earlyOutput": 0,
+    "p50Ms": 1080.5,
+    "p95Ms": 1535,
+    "maxMs": 1535,
+    "within1s": 0
+  },
+  "turns": [
+    {
+      "role": "operator",
+      "text": "Здравствуйте! Я виртуальный оператор первой линии. Это тестовый звонок. Чем помочь?",
+      "route": "Приветствие"
+    },
+    {
+      "role": "client",
+      "text": "ведь не открывается на компьютере",
+      "uncertain": false
+    },
+    {
+      "role": "operator",
+      "text": "Уточните, пожалуйста, что вы хотели сделать и на каком шаге возникла проблема?",
+      "route": "Резерв",
+      "recognitionMs": 816,
+      "decisionMs": 4,
+      "voiceMs": 186,
+      "pauseMs": 1046
+    },
+    {
+      "role": "client",
+      "text": "на телефон не работает через мобильный интернет",
+      "uncertain": false
+    },
+    {
+      "role": "operator",
+      "text": "Что именно появилось на экране? Назовите текст ошибки без личных данных.",
+      "route": "Резерв",
+      "recognitionMs": 738,
+      "decisionMs": 1,
+      "voiceMs": 208,
+      "pauseMs": 1006
+    },
+    {
+      "role": "client",
+      "text": "подскочил телефона домашних эти сайт теперь не открывается и на телефоне",
+      "uncertain": false
+    },
+    {
+      "role": "operator",
+      "text": "Оба устройства подключены к одной сети Wi‑Fi или одно использует другое подключение?",
+      "route": "Уточнение",
+      "recognitionMs": 905,
+      "decisionMs": 8,
+      "voiceMs": 167,
+      "pauseMs": 1129,
+      "plannerIntent": "which-network",
+      "generation": "structured"
+    },
+    {
+      "role": "client",
+      "text": "другие сайтов домашней сети открываются",
+      "uncertain": false
+    },
+    {
+      "role": "operator",
+      "text": "Оба устройства подключены к одной сети Wi‑Fi или одно использует другое подключение?",
+      "route": "Уточнение",
+      "recognitionMs": 1301,
+      "decisionMs": 9,
+      "voiceMs": 165,
+      "pauseMs": 1532,
+      "plannerIntent": "which-network",
+      "generation": "structured"
+    }
+  ]
+}

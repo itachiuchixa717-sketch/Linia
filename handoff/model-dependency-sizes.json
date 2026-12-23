@@ -1,0 +1,106 @@
+[
+  {
+    "Name": "audio-packages",
+    "MiB": 170.8
+  },
+  {
+    "Name": "convert-onnx",
+    "MiB": 631.5
+  },
+  {
+    "Name": "directml-files",
+    "MiB": 24.4
+  },
+  {
+    "Name": "directml-lib",
+    "MiB": 71.3
+  },
+  {
+    "Name": "e5-files",
+    "MiB": 147.8
+  },
+  {
+    "Name": "e5-lib",
+    "MiB": 61.2
+  },
+  {
+    "Name": "env",
+    "MiB": 260.5
+  },
+  {
+    "Name": "linia-cuda1244",
+    "MiB": 2319.7
+  },
+  {
+    "Name": "llama-b13468",
+    "MiB": 61.2
+  },
+  {
+    "Name": "mat-gpu-mixed-v1",
+    "MiB": 560.3
+  },
+  {
+    "Name": "mat-lib",
+    "MiB": 133.5
+  },
+  {
+    "Name": "mat-v2",
+    "MiB": 634.8
+  },
+  {
+    "Name": "piper-files",
+    "MiB": 161.7
+  },
+  {
+    "Name": "piper-lib",
+    "MiB": 54.9
+  },
+  {
+    "Name": "piper-runtime",
+    "MiB": 16.2
+  },
+  {
+    "Name": "piper-vits",
+    "MiB": 43.4
+  },
+  {
+    "Name": "pitch-files",
+    "MiB": 8.7
+  },
+  {
+    "Name": "pitch-lib",
+    "MiB": 31.6
+  },
+  {
+    "Name": "qwen-local",
+    "MiB": 6061.1
+  },
+  {
+    "Name": "rerank-files",
+    "MiB": 129.4
+  },
+  {
+    "Name": "sil56",
+    "MiB": 844.4
+  },
+  {
+    "Name": "t-one",
+    "MiB": 137.5
+  },
+  {
+    "Name": "tone-files",
+    "MiB": 125.1
+  },
+  {
+    "Name": "vosk-linia-short-turns",
+    "MiB": 87.1
+  },
+  {
+    "Name": "vosk-model-small-ru-0.22",
+    "MiB": 87.1
+  },
+  {
+    "Name": "voxlock-v2",
+    "MiB": 74.0
+  }
+]

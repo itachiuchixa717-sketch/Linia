@@ -1,0 +1,17 @@
+{
+  "commit": "410b7f162c9a44e690c6b6b0967e628a9f1c53ed",
+  "weights_revision": "169f64d8b98bbaab1761e4ca3a83e6af653456cc",
+  "files": ["VoxCPM2-BaseLM-Q8_0.gguf", "VoxCPM2-Acoustic-F16.gguf"],
+  "scope": "host loopback stream, audible PCM proxy only; no real calls",
+  "status": "blocked",
+  "runs": [],
+  "gpu": "Tesla T4, 15360 MiB, 7.5",
+  "phase": "compile server",
+  "error": "TimeoutExpired(['cmake', '--build', 'build', '--target', 'llama-tts-server', '-j2'], 270.64636148299996)",
+  "source": "Transcribed from the actual Colab output, saved in the notebook.",
+  "notebook": "https://colab.research.google.com/drive/1TLOsgv_-RaQDBLJZVvfl1FXqvXgnd2HT",
+  "build_last_progress_percent": 13,
+  "build_budget_seconds": 300,
+  "model_downloaded": false,
+  "runtime_disconnected": true
+}

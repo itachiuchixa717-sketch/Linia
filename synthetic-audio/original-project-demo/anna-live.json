@@ -1,0 +1,115 @@
+[
+  {
+    "route": "Приветствие",
+    "text": "Здравствуйте! Я виртуальный оператор первой линии. Это тестовый звонок. Чем помочь?",
+    "interrupted": true
+  },
+  {
+    "user": true,
+    "text": "не приходят уведомления",
+    "uncertain": false,
+    "confidence": 1
+  },
+  {
+    "answer": "Откройте в профиле «Уведомления» и отметьте нужные события.",
+    "clip": 2,
+    "route": "Библиотека",
+    "text": "Откройте в профиле «Уведомления» и отметьте нужные события. Получилось?",
+    "solution": true,
+    "askedResult": true,
+    "recorded": false,
+    "decisionMs": 1,
+    "voiceSource": "Синтез",
+    "overlapped": true,
+    "voiceMs": 487,
+    "recognitionMs": 782,
+    "responseMs": 488,
+    "pauseMs": 1300
+  },
+  {
+    "user": true,
+    "text": "нет не помогло",
+    "uncertain": false,
+    "confidence": 1
+  },
+  {
+    "answer": "Где пропали уведомления — в браузере, на телефоне или на почте?",
+    "diagnosis": {
+      "q": "Как включить уведомления?|Где настроить уведомления?|Не приходят уведомления|Перестали приходить уведомления|Уведомления не приходят|Почему не приходят уведомления?",
+      "used": [],
+      "skipped": [],
+      "excluded": [],
+      "baseTried": false,
+      "choices": [
+        "в браузере",
+        "на телефоне",
+        "на почте"
+      ]
+    },
+    "route": "Диагностика",
+    "text": "Где пропали уведомления — в браузере, на телефоне или на почте?",
+    "solution": false,
+    "askedResult": false,
+    "recorded": false,
+    "decisionMs": 0,
+    "voiceSource": "Синтез",
+    "overlapped": true,
+    "voiceMs": 762,
+    "recognitionMs": 825,
+    "responseMs": 762,
+    "pauseMs": 1625
+  },
+  {
+    "user": true,
+    "text": "у меня в браузере",
+    "uncertain": false,
+    "confidence": 1
+  },
+  {
+    "answer": "Тогда откройте настройки сайта рядом с адресной строкой. Разрешите уведомления и обновите страницу.",
+    "diagnosis": {
+      "q": "Как включить уведомления?|Где настроить уведомления?|Не приходят уведомления|Перестали приходить уведомления|Уведомления не приходят|Почему не приходят уведомления?",
+      "used": [
+        0
+      ],
+      "skipped": [],
+      "excluded": [],
+      "baseTried": false
+    },
+    "route": "Диагностика",
+    "solution": true,
+    "text": "Тогда откройте настройки сайта рядом с адресной строкой. Разрешите уведомления и обновите страницу. Теперь работает?",
+    "askedResult": true,
+    "recorded": false,
+    "decisionMs": 0,
+    "voiceSource": "Синтез",
+    "overlapped": true,
+    "voiceMs": 714,
+    "recognitionMs": 1066,
+    "responseMs": 733,
+    "pauseMs": 1831
+  },
+  {
+    "user": true,
+    "text": "помогло",
+    "uncertain": false,
+    "confidence": 1
+  },
+  {
+    "answer": "Отлично! Хорошего дня.",
+    "route": "Подтверждение",
+    "confirmed": true,
+    "status": "Успех",
+    "text": "Отлично! Хорошего дня.",
+    "solution": false,
+    "askedResult": false,
+    "recorded": false,
+    "decisionMs": 0,
+    "voiceSource": "Синтез",
+    "overlapped": true,
+    "voiceMs": 518,
+    "recognitionMs": 721,
+    "responseMs": 548,
+    "pauseMs": 1301
+  }
+]
