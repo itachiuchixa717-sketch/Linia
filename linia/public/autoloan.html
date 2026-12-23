@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Линия · Автокредиты · учебная CRM</title>
+<title>Линия · Рабочее место оператора</title>
 <link rel="stylesheet" href="/style.css"><script type="module" src="/autoloan-ui.mjs"></script></head>
 <body><main class="wrap stack">
-<div class="title"><div><h1>Линия · автокредиты</h1><p>Учебная симуляция входящего звонка и заполнения CRM. Независимая симуляция на основе публичных материалов Т-Банка; не официальный сервис банка.</p></div><a href="/">Назад к «Линии»</a></div>
+<div class="title"><div><h1>Линия · автокредиты</h1><p>Учебная симуляция входящего звонка и заполнения CRM. Независимая симуляция на основе публичных материалов Т-Банка; не официальный сервис банка.</p></div><span>Рабочее место оператора</span></div>
 <article class="stack">
 <h2>1. Учебная методичка</h2>
 <p>Семь вопросов по публичным условиям Т-Банка (23.12.2026); независимая учебная симуляция, не представитель банка. Ответы определяются по загруженной методичке и репликам; неизвестные вопросы передаются сотруднику. Никаких ставок, реальных заявок, платежей или персональных данных.</p>
@@ -15,7 +15,7 @@
 <div class="row"><label>Сценарий<select id="caseChoice"></select></label><button class="primary" id="runCase">Запустить сценарий</button><button id="runAll">Прогнать все три</button></div>
 <section class="stack"><h3>Локальная учебная база</h3><div class="row"><label>Учебная CRM-карточка<select id="crmClient"></select></label><button id="newCrmCall" disabled>Начать звонок по карточке</button></div><div class="row"><label>Загрузить учебную базу JSON<input type="file" id="dbFile" accept=".json,application/json"></label><a href="/autoloan-db.json" download="autoloan-db.json">Скачать пример базы</a></div><small id="dbStatus">Загрузка базы…</small><details><summary>Учебный каталог (не реальное наличие)</summary><pre id="catalogPreview"></pre></details><p>Попробуйте: «Расскажите про Kia K5», «Теперь интересует Kia K5, автомат», «Отметьте, что хочу посмотреть машину».</p></section><button id="newCall">Новый разговор с произвольными репликами</button>
 <section class="stack"><h3>Озвученная симуляция разговора</h3><p id="audioStatus" role="status">Выберите учебный сценарий.</p><audio id="callAudio" controls preload="none" hidden></audio></section><ol id="dialogue" class="stack" aria-label="Диалог"></ol>
-<form id="clientForm" class="row"><input id="clientText" maxlength="1000" placeholder="Напишите от лица учебного клиента" aria-label="Реплика клиента" disabled required><button id="sendTurn" type="submit" class="primary" disabled>Отправить</button></form>
+<section class="stack"><h3>Живой голосовой разговор</h3><p>Запись только после вашего нажатия. Максимум 12 секунд на реплику. Локальные распознавание и озвучивание.</p><button id="micButton" type="button">Начать реплику</button><small id="micStatus" role="status">Проверяю наличие локальных моделей…</small></section><form id="clientForm" class="row"><input id="clientText" maxlength="1000" placeholder="Напишите от лица учебного клиента" aria-label="Реплика клиента" disabled required><button id="sendTurn" type="submit" class="primary" disabled>Отправить</button></form>
 <button id="saveCall" class="primary" disabled>Завершить и записать в учебную CRM</button>
 </article>
 <article class="stack"><h2>3. Автоматически заполненная карточка</h2><p>Ниже — текущий итог обращения. Запись локальная, не заявка на автокредит.</p><div id="cardPreview"></div><small id="savedStatus" role="status"></small></article></div>

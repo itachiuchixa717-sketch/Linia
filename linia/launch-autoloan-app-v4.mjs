@@ -1,5 +1,6 @@
 import {spawn} from 'node:child_process'
 import {existsSync} from 'node:fs'
+import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 const url='http://127.0.0.1:4183/autoloan'
 async function ready(){
@@ -10,7 +11,7 @@ async function ready(){
 }
 try{
  if(!await ready()){
- const p=spawn(process.execPath,[fileURLToPath(new URL('./autoloan-demo-server-v4.mjs',import.meta.url))],{windowsHide:true,detached:true,stdio:'ignore'});p.unref()
+ const p=spawn(process.execPath,[fileURLToPath(new URL('./autoloan-demo-server-v4.mjs',import.meta.url))],{windowsHide:true,detached:true,stdio:'ignore',env:{...process.env,LINIA_LIVE_LAB:process.env.LINIA_LIVE_LAB||join(process.env.LOCALAPPDATA||'','LiniaLab')}});p.unref()
  for(let n=0;n<30;n++){if(await ready())break;await new Promise(r=>setTimeout(r,200))}
  if(!await ready())throw Error('Demo server did not start.')
  }

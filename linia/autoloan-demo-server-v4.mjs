@@ -1,12 +1,16 @@
 // Static-only training demo. No telephony or real CRM.
 import {createServer} from 'node:http'
+import {createLiveSpeech} from './live-speech.mjs'
+import {join} from 'node:path'
 import {readFile} from 'node:fs/promises'
 const host='127.0.0.1:4183',origin='http://'+host
+const speech=createLiveSpeech({origin,lab:process.env.LINIA_LIVE_LAB||join(process.env.LOCALAPPDATA||'','LiniaLab')})
 const files={
  '/':['autoloan.html','text/html'], '/autoloan':['autoloan.html','text/html'],
  '/style.css':['style.css','text/css'], '/autoloan.mjs':['autoloan.mjs','text/javascript'],
  '/autoloan-ui.mjs':['autoloan-ui.mjs','text/javascript'], '/autoloan-cases.mjs':['autoloan-cases.mjs','text/javascript'],
  '/autoloan-db.json':['autoloan-db.json','application/json'],
+ '/live-mic.mjs':['live-mic.mjs','text/javascript'],
  '/autoloan-crm.mjs':['autoloan-crm.mjs','text/javascript'],
  '/autoloan-guide.json':['autoloan-guide.json','application/json'],
  '/audio-report.json':['audio-report.json','application/json'],
@@ -23,6 +27,7 @@ const server=createServer(async(req,res)=>{
  res.setHeader('X-Linia-Training-Demo','autoloan-v4-4183')
  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self'; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'")
  if(req.headers.host!==host||req.headers.origin&&req.headers.origin!==origin){res.writeHead(403);return res.end()}
+ if(await speech.handle(req,res))return
  if(!['GET','HEAD'].includes(req.method)||!Object.hasOwn(files,req.url)){res.writeHead(404);return res.end()}
  try{
  const [file,mime]=files[req.url],body=await readFile(new URL('public/'+file,import.meta.url))
@@ -40,5 +45,7 @@ const server=createServer(async(req,res)=>{
  res.writeHead(200,{'Content-Length':body.length});res.end(req.method==='HEAD'?undefined:body)
  }catch{res.writeHead(404);res.end()}
 })
+server.on('close',()=>speech.close())
+for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{speech.close();server.close()})
 server.on('error',e=>{console.error(e.message);process.exitCode=1})
 server.listen(4183,'127.0.0.1',()=>console.log('Linia training app: '+origin+'/autoloan'))

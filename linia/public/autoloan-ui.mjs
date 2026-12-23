@@ -1,3 +1,4 @@
+import {wireLiveMic} from './live-mic.mjs'
 import {parseDemoDb,startCrmCall,handleCrmTurn,crmCardFor,recordSave} from './autoloan-crm.mjs'
 import {parseGuide,startCall,handleTurn,cardFor,saveLocalCard,chooseRecording} from './autoloan.mjs'
 import {demoCases} from './autoloan-cases.mjs'
@@ -138,4 +139,11 @@ $('newCrmCall').onclick=()=>{
  call=startCrmCall($('crmClient').value,db,journal);$('savedStatus').textContent='';render();$('clientText').focus()
 }
 async function loadDb(){try{const r=await fetch('/autoloan-db.json');if(!r.ok)throw Error('Учебная база недоступна');installDb(await r.text())}catch(e){$('dbStatus').textContent=e.message}}
+wireLiveMic({button:$('micButton'),status:$('micStatus'),sendText:async text=>{
+ if(!call||call.ended)throw Error('Сначала начните разговор по учебной карточке.')
+ const result=handleCrmTurn(call,text,guide)
+ if(call.ended)save();else render()
+ return result.text
+}})
+fetch('/live-status').then(r=>r.json()).then(c=>$('micStatus').textContent=c.asr&&c.tts?'Локальные модели готовы к запуску. Начните разговор, затем нажмите кнопку микрофона.':'Локальные модели не установлены; продолжите текстом или прослушайте готовые звонки.').catch(()=>$('micStatus').textContent='Локальный звук недоступен; продолжите текстом.')
 render();void defaultGuide();void loadDb()
