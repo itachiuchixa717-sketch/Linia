@@ -63,7 +63,9 @@ export const prepareNetworkGenerator=({useInstalledModel=false}={})=>warmQwen(co
 export async function generateNetworkTurn(plan,{signal,timeoutMs=4500,useInstalledModel=false,infer=localText}={}){
   if(!plan?.network || !Object.hasOwn(goals,plan.network.intent))return plan
   signal?.throwIfAborted()
-  const t=AbortSignal.timeout(Math.max(100,Math.min(15000,Number.isFinite(timeoutMs)?Math.trunc(timeoutMs):4500)))
+  const controller=new AbortController()
+  const t=controller.signal
+  const deadline=Math.max(100,Math.min(15000,Number.isFinite(timeoutMs)?Math.trunc(timeoutMs):4500))
   const stop=signal?AbortSignal.any([signal,t]):t
   const {intent,net:network,affected}=plan.network
   // Only condition values this intention requires are disclosed.
@@ -73,8 +75,19 @@ export async function generateNetworkTurn(plan,{signal,timeoutMs=4500,useInstall
   if (['confirm-current','other-browser','clarify-correction'].includes(intent)&&Object.hasOwn(labels,affected))
     context.push('Устройство: '+labels[affected]+'.')
   const fallback=reason=>({...plan,network:{...plan.network,generation:'structured',reason}})
+  const timer=setTimeout(()=>controller.abort(new DOMException('Model response timed out','TimeoutError')),deadline)
+  let cancel
+  const cancelled=new Promise((_,reject)=>{
+    cancel=()=>reject(stop.reason)
+    if(stop.aborted)cancel()
+    else stop.addEventListener('abort',cancel,{once:true})
+  })
   try{
-    const generated=await infer(system,context.join('\n'),stop,compactModel,{cpuOnly:true,useInstalledModel})
+    // The provider may ignore AbortSignal. Bound the caller's wait independently.
+    const generated=await Promise.race([
+      Promise.resolve().then(()=>{stop.throwIfAborted();return infer(system,context.join('\n'),stop,compactModel,{cpuOnly:true,useInstalledModel})}),
+      cancelled
+    ])
     stop.throwIfAborted()
     const answer=validateNetworkWording(generated.text,intent)
     if(!answer)return fallback('validation')
@@ -82,5 +95,8 @@ export async function generateNetworkTurn(plan,{signal,timeoutMs=4500,useInstall
   }catch{
     signal?.throwIfAborted()
     return fallback(t.aborted?'timeout':'model-unavailable')
+  }finally{
+    clearTimeout(timer)
+    stop.removeEventListener('abort',cancel)
   }
 }
