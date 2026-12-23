@@ -103,10 +103,12 @@ export function resolveRecognition(result, {readOnlyConsensus=()=>false}={}){
  // A short, purely read-only identity question can be answered safely even when
  // one recognizer loses a greeting. No stored facts or customer decisions change.
  const identity=v=>contactIntent(v)==='identity'
+ const greeting=v=>contactIntent(v)==='greeting'
  if(!text)return {kind:'empty'}
  if(!result.uncertain)return {kind:'accepted',text}
  if(alternate&&(normalized(text)===normalized(alternate)||(core(text)&&core(text)===core(alternate))))return {kind:'accepted',text:alternate.length>text.length?alternate:text}
  if(identity(text)&&(!alternate||identity(alternate)))return {kind:'accepted',text}
+ if(greeting(text)&&(!alternate||greeting(alternate)))return {kind:'accepted',text}
  if(alternate&&readOnlyConsensus(text,alternate))return {kind:'accepted',text}
  return {kind:'clarify',text,alternate,reply:'Извините, не совсем расслышал. Повторите, пожалуйста, этот вопрос.'}
 }

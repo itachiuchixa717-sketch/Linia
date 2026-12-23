@@ -66,3 +66,12 @@ test('user reported identity and general shopping interest are conversational no
  assert.equal(JSON.stringify(c.interest),before)
  for(const q of ['если я не подписал договор можно изменить сумму','мне не интересует машина','перезвоните завтра','интересует кредит'])assert.notEqual((await import('../public/autoloan.mjs')).contactIntent(q),'interest')
 })
+
+test('greeting sequences are recognized as ordinary greetings, not a FAQ miss',()=>{
+ const g=parseGuide(read('autoloan-guide.json'))
+ for(const q of ['алло здравствуйте','добрый вечер здравствуйте','алло добрый день','ну да здрасьте','здравствуйте приветствую']){
+  const c=startCall();let r=handleTurn(c,q,g);assert.equal(r.escalated,false);assert.match(r.text,/Здравствуйте/)
+ }
+ assert.equal(resolveRecognition({text:'алло здравствуйте',alternate:'добрый день',uncertain:true}).kind,'accepted')
+ assert.equal(resolveRecognition({text:'алло здравствуйте',alternate:'не звоните мне',uncertain:true}).kind,'clarify')
+})
