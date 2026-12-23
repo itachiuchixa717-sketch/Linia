@@ -10,6 +10,7 @@ const files={
  '/style.css':['style.css','text/css'], '/autoloan.mjs':['autoloan.mjs','text/javascript'],
  '/autoloan-ui.mjs':['autoloan-ui.mjs','text/javascript'], '/autoloan-cases.mjs':['autoloan-cases.mjs','text/javascript'],
  '/autoloan-db.json':['autoloan-db.json','application/json'],
+ '/live-endpoint.mjs':['live-endpoint.mjs','text/javascript'],
  '/live-mic.mjs':['live-mic.mjs','text/javascript'],
  '/autoloan-crm.mjs':['autoloan-crm.mjs','text/javascript'],
  '/autoloan-guide.json':['autoloan-guide.json','application/json'],

@@ -140,7 +140,7 @@ $('newCrmCall').onclick=()=>{
 }
 async function loadDb(){try{const r=await fetch('/autoloan-db.json');if(!r.ok)throw Error('Учебная база недоступна');installDb(await r.text())}catch(e){$('dbStatus').textContent=e.message}}
 wireVoicePrepare({button:$('prepareVoice'),status:$('prepareStatus')})
-wireLiveMic({button:$('micButton'),status:$('micStatus'),beforeStart:()=>{
+wireLiveMic({button:$('micButton'),manualButton:$('manualMic'),playButton:$('playMicReply'),status:$('micStatus'),shouldContinue:()=>!!call&&!call.ended,beforeStart:()=>{
  if(!ready())throw Error('Методичка ещё загружается. Попробуйте через секунду.')
  if(!call||call.ended){
    call=db?startCrmCall($('crmClient').value,db,journal):startCall('DEMO-CALL-'+Date.now().toString(36).toUpperCase(),'Новый учебный клиент')

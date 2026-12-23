@@ -1,3 +1,4 @@
+import {createEndpoint} from './live-endpoint.mjs'
 // User-triggered, local-only push-to-talk. Raw microphone PCM never leaves this
 // loopback server and is not written to disk. Text follows the normal demo flow.
 const MAX_SECONDS=12
@@ -41,76 +42,145 @@ export function wireVoicePrepare({button,status,request=fetch}){
    finally{preparing=false;button.disabled=false}
  })
 }
-export function wireLiveMic({button,status,sendText,onUncertain=()=>{},beforeStart=()=>{}}){
-  let recording=null,busy=false,player=null,pendingPlayback=false
-  const message=text=>{status.textContent=text}
-  button.textContent='🎙 Начать реплику'
-  async function finish(){
-    if(!recording)return
-    const r=recording;recording=null;busy=true;button.disabled=true
-    clearTimeout(r.timer)
-    r.processor.disconnect();r.source.disconnect();r.stream.getTracks().forEach(t=>t.stop())
-    await r.context.close()
-    try{
-      message('Распознаю локально…')
-      const pcm=resamplePCM(r.blocks,r.rate)
-      r.blocks.length=0
-      if(pcm.length<4000){message('Реплика слишком короткая. Попробуйте снова.');return}
-      const recognized=await fetch('/live-asr',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:pcm,signal:AbortSignal.timeout(60000)})
-      if(!recognized.ok)throw Error('Распознавание недоступно')
-      const result=await recognized.json()
-      const resolved=resolveRecognition(result)
-      if(resolved.kind==='empty'){message('Не расслышал. Повторите или введите текст.');return}
-      let reply
-      if(resolved.kind==='clarify'){
-        onUncertain(resolved)
-        message('Неуверенное распознавание. Оператор уточняет голосом.')
-        reply=resolved.reply
-      }else{
-        message('Распознано: '+resolved.text)
-        reply=await sendText(resolved.text)
-      }
-      if(typeof reply!=='string'||!reply.trim())return
-      message('Готовлю локальный ответ…')
-      const response=await fetch('/live-tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:reply}),signal:AbortSignal.timeout(60000)})
-      if(!response.ok)throw Error('Ответ есть в чате, озвучивание недоступно')
-      const url=URL.createObjectURL(await response.blob())
-      player=new Audio(url)
-      player.onended=player.onerror=()=>{URL.revokeObjectURL(url);player=null;pendingPlayback=false;button.textContent='🎙 Начать реплику';button.disabled=false;message('Готов к следующей реплике. При необходимости отредактируйте расшифровку в поле текста.')}
-      try{await player.play();message('Оператор отвечает…')}
-      catch{pendingPlayback=true;button.textContent='▶ Воспроизвести ответ';button.disabled=false;message('Нажмите, чтобы услышать ответ.')}
-    }catch(error){message(error.message||'Локальный звук недоступен. Продолжите текстом.')}
-    finally{busy=false;if(!pendingPlayback)button.textContent='🎙 Начать реплику';if(!player)button.disabled=false}
+export function wireLiveMic({button,status,sendText,onUncertain=()=>{},beforeStart=()=>{},shouldContinue=()=>true,manualButton,playButton}){
+ let mode=null,phase='idle',generation=0,recording=null,player=null,objectUrl=null,controller=null
+ const message=text=>{status.textContent=text}
+ function controls(){
+  button.textContent=mode?'Завершить разговор':'Начать разговор'
+  button.disabled=false
+  if(manualButton){
+   manualButton.textContent=mode==='manual'&&phase==='listening'?'Завершить реплику':'Ручная реплика'
+   manualButton.disabled=mode==='continuous'||mode==='manual'&&phase!=='listening'
   }
-  button.addEventListener('click',async ()=>{
-    if(recording){void finish();return}
-    if(pendingPlayback&&player){try{await player.play();pendingPlayback=false;button.disabled=true;message('Оператор отвечает…')}catch{message('Не удалось воспроизвести; ответ есть в чате.');player.onerror?.()}return}
-    if(busy||player)return
-    busy=true;button.disabled=true
-    let stream,context
-    try{
-      await beforeStart()
-      if(!navigator.mediaDevices?.getUserMedia)throw Error('Микрофон недоступен в этом браузере')
-      const capability=await fetch('/live-status',{cache:'no-store'}).then(r=>r.json())
-      if(!capability.asr||!capability.tts)throw Error('Локальные Vosk или Silero не установлены; продолжите текстом')
-      stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false})
-      context=new AudioContext()
-      await context.resume()
-      const source=context.createMediaStreamSource(stream),processor=context.createScriptProcessor(4096,1,1),mute=context.createGain()
-      mute.gain.value=0
-      const r=recording={stream,context,source,processor,rate:context.sampleRate,blocks:[],samples:0}
-      processor.onaudioprocess=e=>{
-        if(recording!==r)return
-        const input=e.inputBuffer.getChannelData(0),remaining=r.rate*MAX_SECONDS-r.samples
-        if(remaining>0){const part=input.slice(0,remaining);r.samples+=part.length;r.blocks.push(part)}
-        if(r.samples>=r.rate*MAX_SECONDS)void finish()
-      }
-      source.connect(processor);processor.connect(mute);mute.connect(context.destination)
-      r.timer=setTimeout(()=>void finish(),MAX_SECONDS*1000)
-      button.textContent='⏹ Завершить реплику';message('Говорите. Максимум 12 секунд; нажмите ещё раз для завершения.')
-      button.disabled=false
-    }catch(error){stream?.getTracks().forEach(t=>t.stop());if(context&&context.state!=='closed')void context.close();message(error.message||'Микрофон недоступен');button.disabled=false}
-    finally{busy=false}
-  })
-  window.addEventListener('pagehide',()=>{if(recording){clearTimeout(recording.timer);recording.stream.getTracks().forEach(t=>t.stop());void recording.context.close();recording.blocks.length=0;recording=null}player?.pause()})
+  if(playButton)playButton.hidden=phase!=='waiting-play'
+ }
+ const current=id=>mode!==null&&generation===id
+ function phaseTo(value,text){phase=value;if(text)message(text);controls()}
+ async function releaseCapture(r=recording){
+  if(!r)return
+  if(recording===r)recording=null
+  clearTimeout(r.timer)
+  try{r.processor.disconnect();r.source.disconnect()}catch{}
+  r.stream.getTracks().forEach(t=>t.stop())
+  r.endpoint?.reset()
+  try{if(r.context.state!=='closed')await r.context.close()}catch{}
+ }
+ function clearPlayer(){
+  if(player){player.onended=player.onerror=null;player.pause();player=null}
+  if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null}
+ }
+ function stop(text='Разговор завершён. Микрофон выключен.'){
+  generation++;mode=null;controller?.abort();controller=null
+  const r=recording;recording=null
+  if(r){r.blocks.length=0;void releaseCapture(r)}
+  clearPlayer();phaseTo('idle',text)
+ }
+ async function continueListening(id){
+  if(!current(id))return
+  clearPlayer()
+  if(mode==='continuous'&&shouldContinue()){await capture(id)}
+  else stop('Реплика завершена. Микрофон выключен.')
+ }
+ async function speak(reply,id){
+  if(!current(id))return
+  if(typeof reply!=='string'||!reply.trim()){await continueListening(id);return}
+  phaseTo('processing','Готовлю локальный ответ…')
+  const response=await fetch('/live-tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:reply}),signal:AbortSignal.any([controller.signal,AbortSignal.timeout(60000)])})
+  if(!response.ok)throw Error('Ответ есть в чате, озвучивание недоступно.')
+  const blob=await response.blob()
+  if(!current(id))return
+  objectUrl=URL.createObjectURL(blob);player=new Audio(objectUrl)
+  player.onended=()=>{void continueListening(id)}
+  player.onerror=()=>{if(current(id))stop('Звук недоступен. Ответ остался в чате.')}
+  phaseTo('speaking','Оператор отвечает. Микрофон выключен.')
+  try{await player.play()}
+  catch{if(current(id))phaseTo('waiting-play','Нажмите «Воспроизвести ответ». Микрофон выключен.')}
+ }
+ async function processTurn(r,blocks){
+  const id=r.id
+  if(recording!==r||!current(id))return
+  phaseTo('processing','Распознаю локально. Микрофон выключен.')
+  const pcm=resamplePCM(blocks,r.rate)
+  // All raw audio is discarded locally before awaiting recognition.
+  blocks.length=0;r.blocks.length=0
+  await releaseCapture(r)
+  if(!current(id))return
+  try{
+   if(pcm.length<4000){if(mode==='continuous')await continueListening(id);else stop('Реплика слишком короткая.');return}
+   controller=new AbortController()
+   const recognized=await fetch('/live-asr',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:pcm,signal:AbortSignal.any([controller.signal,AbortSignal.timeout(60000)])})
+   if(!recognized.ok)throw Error('Распознавание недоступно')
+   const result=await recognized.json()
+   if(!current(id))return
+   const resolved=resolveRecognition(result)
+   let reply
+   if(resolved.kind==='empty'){reply='Не расслышал вас. Повторите, пожалуйста.'}
+   else if(resolved.kind==='clarify'){onUncertain(resolved);reply=resolved.reply}
+   else{message('Распознано: '+resolved.text);reply=await sendText(resolved.text)}
+   if(!current(id))return
+   await speak(reply,id)
+  }catch(error){if(current(id))stop(error.message||'Локальный звук недоступен. Продолжите текстом.')}
+ }
+ async function capture(id){
+  if(!current(id))return
+  phaseTo('starting','Подключаю микрофон…')
+  let stream,context
+  try{
+   if(!navigator.mediaDevices?.getUserMedia)throw Error('Микрофон недоступен в этом браузере.')
+   stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false})
+   if(!current(id)){stream.getTracks().forEach(t=>t.stop());return}
+   context=new AudioContext()
+   await context.resume()
+   if(!current(id)){stream.getTracks().forEach(t=>t.stop());await context.close();return}
+   const source=context.createMediaStreamSource(stream),processor=context.createScriptProcessor(4096,1,1),mute=context.createGain()
+   mute.gain.value=0
+   const rate=context.sampleRate
+   const endpoint=mode==='continuous'?createEndpoint({sampleRate:rate}):null
+   const r=recording={id,stream,context,source,processor,rate,blocks:[],samples:0,endpoint}
+   processor.onaudioprocess=e=>{
+    if(recording!==r||!current(id)||phase!=='listening')return
+    const input=e.inputBuffer.getChannelData(0)
+    if(endpoint){
+     const event=endpoint.push(input)
+     if(event?.type==='speech')message('Слушаю… Ответ начнётся после паузы.')
+     else if(event?.type==='utterance')void processTurn(r,event.blocks)
+     else if(event?.type==='timeout')stop('Не услышал речь. Разговор остановлен, микрофон выключен.')
+    }else{
+     const remaining=rate*MAX_SECONDS-r.samples
+     if(remaining>0){const part=input.slice(0,remaining);r.samples+=part.length;r.blocks.push(part)}
+     if(r.samples>=rate*MAX_SECONDS)void processTurn(r,r.blocks)
+    }
+   }
+   source.connect(processor);processor.connect(mute);mute.connect(context.destination)
+   if(!endpoint)r.timer=setTimeout(()=>void processTurn(r,r.blocks),MAX_SECONDS*1000)
+   phaseTo('listening',endpoint?'Говорите. Окончание реплики определю автоматически.':'Говорите до 12 секунд, затем нажмите «Завершить реплику».')
+  }catch(error){
+   stream?.getTracks().forEach(t=>t.stop())
+   if(context&&context.state!=='closed')try{await context.close()}catch{}
+   if(current(id))stop(error.message||'Микрофон недоступен.')
+  }
+ }
+ async function start(kind){
+  if(mode)return
+  mode=kind;const id=++generation
+  phaseTo('starting','Проверяю локальные модели…')
+  try{
+   await beforeStart()
+   if(!current(id))return
+   const capability=await fetch('/live-status',{cache:'no-store'}).then(r=>r.json())
+   if(!current(id))return
+   if(!capability.asr||!capability.tts)throw Error('Локальные Vosk или Silero не установлены; продолжите текстом.')
+   await capture(id)
+  }catch(error){if(current(id))stop(error.message||'Не удалось начать разговор.')}
+ }
+ button.addEventListener('click',()=>{if(mode)stop();else void start('continuous')})
+ manualButton?.addEventListener('click',()=>{if(mode==='manual'&&recording)void processTurn(recording,recording.blocks);else if(!mode)void start('manual')})
+ playButton?.addEventListener('click',async ()=>{
+  if(phase!=='waiting-play'||!player)return
+  const id=generation
+  try{await player.play();if(current(id))phaseTo('speaking','Оператор отвечает. Микрофон выключен.')}
+  catch{if(current(id))stop('Не удалось воспроизвести звук. Ответ остался в чате.')}
+ })
+ window.addEventListener('pagehide',()=>stop())
+ controls()
 }
