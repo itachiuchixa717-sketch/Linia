@@ -45,6 +45,15 @@ function speechWorker(mode,exe,lab){
     return ready
   }
   let busy=false
+  function release(){
+    busy=false
+    if(child){expiration=setTimeout(()=>stop(),120000);expiration.unref()}
+  }
+  async function prepare(){
+    if(busy)throw Error('speech-worker-busy')
+    busy=true;clearTimeout(expiration)
+    try{await boot()}finally{release()}
+  }
   async function run(payload){
     if(busy)throw Error('speech-worker-busy')
     busy=true;clearTimeout(expiration)
@@ -55,12 +64,9 @@ function speechWorker(mode,exe,lab){
       const r=await answer
       if(!r.ok)throw Error('speech-worker-inference')
       return r
-    }finally{
-      busy=false
-      if(child){expiration=setTimeout(()=>stop(),120000);expiration.unref()}
-    }
+    }finally{release()}
   }
-  return {run,stop}
+  return {run,prepare,stop}
 }
 async function body(req,limit){
   const n=Number(req.headers['content-length']||0)
@@ -76,20 +82,39 @@ function json(res,status,value){
 export function createLiveSpeech({origin,lab=join(process.env.LOCALAPPDATA||'','LiniaLab')}={}){
   if(!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin||''))throw Error('loopback origin required')
   const files=paths(lab), availability=()=>({asr:existsSync(files.asr)&&existsSync(files.vosk),tts:existsSync(files.tts)&&existsSync(files.silero)})
-  let active=false
+  let active=false,preparing=null,closed=false
   const asr=speechWorker('asr',files.asr,lab),tts=speechWorker('tts',files.tts,lab)
   async function handle(req,res){
     const target=new URL(req.url,origin)
-    if(!['/live-status','/live-asr','/live-tts'].includes(target.pathname))return false
+    if(!['/live-status','/live-asr','/live-tts','/live-prepare'].includes(target.pathname))return false
     if(req.headers.host!==new URL(origin).host||req.headers['sec-fetch-site']==='cross-site'||(req.headers.origin&&req.headers.origin!==origin)){
       json(res,403,{error:'origin'});return true
     }
     if(req.method==='GET'&&target.pathname==='/live-status'){json(res,200,availability());return true}
     if(req.method!=='POST'||req.headers.origin!==origin||target.pathname==='/live-status'){json(res,403,{error:'origin/method'});return true}
+    if(target.pathname==='/live-prepare'){
+      if(active){json(res,409,{error:'local speech busy'});return true}
+      try{
+        await body(req,0)
+        const avail=availability()
+        if(!avail.asr||!avail.tts||closed){json(res,503,{error:'local speech unavailable'});return true}
+        if(!preparing){
+          // Explicit preparation only. Sequential initialization avoids model
+          // loads contending for CPU. No microphone/audio/text is used here.
+          const task=(async()=>{await asr.prepare();if(closed)throw Error('closed');await tts.prepare()})()
+          preparing=task.finally(()=>{preparing=null})
+        }
+        await preparing
+        json(res,200,{...avail,prepared:true})
+      }catch{if(!res.headersSent)json(res,503,{error:'local speech preparation failed'})}
+      return true
+    }
     if(active){json(res,409,{error:'local speech busy'});return true}
     active=true
     try{
       const avail=availability()
+      if(preparing)await preparing
+      if(closed)throw Error('closed')
       if(target.pathname==='/live-asr'){
         if(!avail.asr){json(res,503,{error:'local Vosk unavailable'});return true}
         if(req.headers['content-type']!=='application/octet-stream'){json(res,400,{error:'PCM format'});return true}
@@ -109,5 +134,5 @@ export function createLiveSpeech({origin,lab=join(process.env.LOCALAPPDATA||'','
     finally{active=false}
     return true
   }
-  return {handle,close(){asr.stop();tts.stop()}}
+  return {handle,close(){closed=true;asr.stop();tts.stop()}}
 }

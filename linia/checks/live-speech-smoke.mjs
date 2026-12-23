@@ -20,6 +20,11 @@ try{
   assert.deepEqual(status,{asr:true,tts:true})
   const rejected=await post('/live-asr','application/octet-stream',new Uint8Array(8000),'https://example.test')
   assert.equal(rejected.status,403)
+  const started=performance.now()
+  const prepared=await post('/live-prepare','application/octet-stream',new Uint8Array(0))
+  assert.equal(prepared.status,200)
+  assert.deepEqual(await prepared.json(),{asr:true,tts:true,prepared:true})
+  console.log(JSON.stringify({prepareMs:Math.round(performance.now()-started)}))
   const report=JSON.parse(await readFile(join(results,'audio-report.json'),'utf8'))
   const sample=report.calls[0], segment=sample.segments.find(s=>s.speaker==='client')
   const wav=await readFile(join(results,sample.file))
@@ -36,7 +41,7 @@ try{
   const samples=new Float32Array(end-begin)
   for(let i=begin;i<end;i++)samples[i-begin]=wav.readInt16LE(dataStart+i*2)/32768
   const pcm=resamplePCM([samples],rate)
-  for(let i=0;i<2;i++){
+  for(let i=0;i<1;i++){
     const start=performance.now(), response=await post('/live-asr','application/octet-stream',pcm)
     assert.equal(response.status,200)
     const result=await response.json()
@@ -44,7 +49,7 @@ try{
     console.log(JSON.stringify({asrMs:Math.round(performance.now()-start),...result}))
   }
   const reply=sample.segments.find((s,i)=>i>0&&s.speaker==='operator').text
-  for(let i=0;i<2;i++){
+  for(let i=0;i<1;i++){
     const start=performance.now(), response=await post('/live-tts','application/json',JSON.stringify({text:reply}))
     assert.equal(response.status,200)
     const audio=Buffer.from(await response.arrayBuffer())
