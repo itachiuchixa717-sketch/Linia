@@ -14,3 +14,6 @@
 - `node --test linia/checks/autoloan-demo.test.mjs` — направленные тесты методички, трёх кейсов, неизвестной формулировки, неоднозначности, защитных ответов и сохранения карточки.
 - `node linia/checks/autoloan-demo-runner.mjs` — JSON с фактическими репликами и карточками для трёх тестовых звонков (входы заранее составлены, ответы вычисляются движком).
 - Эта версия **не** подключает голосовую цепочку к новому режиму, не проверяет задержку, шум, акценты, перебивания или настоящую телефонию. Отдельные озвученные записи, если подготовлены, являются монтажом из рассчитанных реплик, не живыми звонками. Текущая голосовая ветка Astra, установленное приложение и прежние режимы сохранены.
+
+## Windows demo app v2
+Run START-LINIA-APP.cmd in the separate portable folder. It opens Chrome/Edge app mode (normal default browser fallback) on loopback 4181 and reuses only a verified v2 server. Do not copy over installed Linia. Add the three synthetic WAV files LINIA-AUTOLOAN-CALL-01.wav through 03.wav and audio-report.json from the separately rendered audio archive to public/. The player only enables playback when every case transcript, speaker and FAQ source ID matches. Recordings are prerecorded and do not demonstrate live telephony, latency, or live speech recognition.

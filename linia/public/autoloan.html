@@ -14,7 +14,7 @@
 <p id="callStatus" role="status">Ожидание. Выберите готовый сценарий или задайте собственный вопрос.</p>
 <div class="row"><label>Сценарий<select id="caseChoice"></select></label><button class="primary" id="runCase">Запустить сценарий</button><button id="runAll">Прогнать все три</button></div>
 <button id="newCall">Новый разговор с произвольными репликами</button>
-<ol id="dialogue" class="stack" aria-label="Диалог"></ol>
+<section class="stack"><h3>Озвученная симуляция разговора</h3><p id="audioStatus" role="status">Выберите учебный сценарий.</p><audio id="callAudio" controls preload="none" hidden></audio></section><ol id="dialogue" class="stack" aria-label="Диалог"></ol>
 <form id="clientForm" class="row"><input id="clientText" maxlength="1000" placeholder="Напишите от лица учебного клиента" aria-label="Реплика клиента" disabled required><button id="sendTurn" type="submit" class="primary" disabled>Отправить</button></form>
 <button id="saveCall" class="primary" disabled>Завершить и записать в учебную CRM</button>
 </article>

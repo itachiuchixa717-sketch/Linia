@@ -41,6 +41,7 @@ function render(){
     const content=node('div','');renderCard(card,content);details.append(content);$('journal').append(details)
   }
   controls()
+  updateRecording()
 }
 function save(){
   if(!call)return
@@ -57,6 +58,7 @@ function setGuide(text,label){
   $('guideStatus').textContent=label+' · '+guide.length+' пунктов • только учебный режим'
   $('guidePreview').textContent=guide.map(x=>x.id+' · '+x.topic+'\n'+x.answer+'\nСледующий шаг: '+x.nextStep).join('\n\n')
   controls()
+  updateRecording()
 }
 async function defaultGuide(){
   try{const response=await fetch('/autoloan-guide.json');if(!response.ok)throw Error('Методичка недоступна');setGuide(await response.text(),'Загружена исходная вымышленная методичка')}
@@ -95,4 +97,20 @@ $('exportCards').onclick=()=>{
   const url=URL.createObjectURL(new Blob([JSON.stringify(journal,null,2)],{type:'application/json'}))
   const link=document.createElement('a');link.href=url;link.download='linia-autoloan-demo-cards.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
 }
+
+
+// Only play a recording when *all* actual workflow turns and source IDs agree.
+let recordings=[]
+function updateRecording(){
+ const player=$('callAudio'),label=$('audioStatus')
+ const match=call&&call.ended&&recordings.find(r=>r.caseId===call.caseId&&r.segments.length===call.turns.length&&r.segments.every((s,i)=>s.speaker===call.turns[i].speaker&&s.text===call.turns[i].text&&(s.source||null)===(call.turns[i].source||null)))
+ const allowed=match&&/^LINIA-AUTOLOAN-CALL-0[123]\.wav$/.test(match.file)
+ const source=allowed?'/'+match.file:''
+ if(player.getAttribute('src')!==source){player.pause();if(source)player.setAttribute('src',source);else player.removeAttribute('src');player.load()}
+ player.hidden=!allowed
+ label.textContent=allowed?'Предварительно озвученная симуляция этого сценария · '+Math.round(match.duration_s)+' сек. Два синтетических голоса. Не живой звонок.':'Запустите один из трёх исходных сценариев. Для изменённой методички или собственного разговора готовой записи нет.'
+}
+async function loadRecordings(){try{const r=await fetch('/audio-report.json');if(r.ok)recordings=(await r.json()).calls||[]}catch{}updateRecording()}
+void loadRecordings()
+
 render();void defaultGuide()
