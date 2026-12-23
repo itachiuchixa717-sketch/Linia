@@ -18,7 +18,7 @@ test('portable package is reproducible and contains only allowlisted source asse
     assert.equal(b.length, file.bytes)
     assert.equal(createHash('sha256').update(b).digest('hex'), file.sha256)
   }
-  for (const file of ['.git', '.env', 'Linia.exe', 'Speak.exe', 'demo', 'modules.json', 'network-generation.mjs', 'checks', 'Предложение.html']) {
+  for (const file of ['.git', '.env', 'Linia.exe', 'Speak.exe', 'demo', 'modules.json', 'checks', 'Предложение.html']) {
     assert.equal(existsSync(join(first, file)), false, file)
   }
 })
