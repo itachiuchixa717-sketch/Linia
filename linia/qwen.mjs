@@ -68,7 +68,7 @@ if(process.argv[2]==='--linia-model'&&process.send){
     const port=await freePort()
     const url='http://127.0.0.1:'+port
     const args=['--host','127.0.0.1','--port',String(port),'--offline','--no-webui','--no-agent','--no-slots',
-      '--model',weights,'--alias',alias,'--ctx-size','2048','--threads','4','--parallel','1','--batch-size','256','--ubatch-size','128',
+      '--model',weights,'--alias',alias,'--ctx-size','2048','--threads',cpuOnly?'1':'4','--threads-batch',cpuOnly?'1':'4','--parallel','1','--batch-size','256','--ubatch-size','128',
       '--device',device,'--gpu-layers',device==='none'?'0':'99','--no-warmup','--log-disable']
     const child=server=spawn(binary,args,{windowsHide:true,stdio:'ignore',env:{...env,LLAMA_API_KEY:key}})
     let exited=false
@@ -161,6 +161,29 @@ export async function prepareQwen(name=localModel){
       .catch(error=>{delete session.probe;throw error})
   }
   await session.probe
+}
+// Explicitly enable compact, already-installed, CPU-only FAQ classification.
+export async function prepareCompactFaqChoice(){
+  if(busy)throw Error('Модель занята')
+  const modelReady=warmQwen(compactModel,{cpuOnly:true,useInstalledModel:true})
+  busy=true
+  try{
+    const session=await modelReady
+    if(session.device!=='none')throw Error('Требуется режим CPU')
+    if(!session.probe)session.probe=classify(session,{text:'Как передать документы?',history:[],candidates:[{q:'Документы для залога'}]},AbortSignal.timeout(3500)).catch(error=>{delete session.probe;throw error})
+    await session.probe
+    return true
+  }finally{busy=false;standby()}
+}
+// Never starts an engine implicitly. If it has expired or is busy, decline.
+export async function compactFaqChoice(data,signal){
+  if(busy||!ready||loaded!==compactModel||!cpuMode||!installedMode||device!=='none')return null
+  busy=true
+  try{
+    const session=await ready
+    signal?.throwIfAborted()
+    return await classify(session,data,signal)
+  }finally{busy=false;standby()}
 }
 async function classify({url,key,alias},data,signal){
     const items=data.candidates.slice(0,5).map((x,i)=>(i+1)+'. '+(data.branch?x.q.replaceAll('|',', ')+' — '+x.a:x.q.split('|')[0]).slice(0,200))
