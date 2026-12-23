@@ -24,6 +24,23 @@ export function resolveRecognition(result){
  if(alternate&&(normalized(text)===normalized(alternate)||(core(text)&&core(text)===core(alternate))))return {kind:'accepted',text:alternate.length>text.length?alternate:text}
  return {kind:'clarify',text,alternate,reply:'Извините, не совсем расслышал. Повторите, пожалуйста, этот вопрос.'}
 }
+// Explicit user action only; no microphone, audio or CRM input is requested.
+export function wireVoicePrepare({button,status,request=fetch}){
+ let preparing=false
+ button.addEventListener('click',async ()=>{
+   if(preparing)return
+   preparing=true;button.disabled=true
+   status.textContent='Готовлю голосовые модели на компьютере… Можно продолжать текстом.'
+   try{
+     const r=await request('/live-prepare',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:new Uint8Array(0),signal:AbortSignal.timeout(100000)})
+     if(!r.ok)throw Error('Локальные голосовые модели не готовы.')
+     const data=await r.json()
+     if(!data.prepared)throw Error('Подготовка не подтверждена.')
+     status.textContent='Голос подготовлен. Нажмите «Начать реплику», когда будете готовы. Через две минуты бездействия модели выгружаются.'
+   }catch(e){status.textContent='Не удалось подготовить голос. Можно повторить или продолжить текстом.'}
+   finally{preparing=false;button.disabled=false}
+ })
+}
 export function wireLiveMic({button,status,sendText,onUncertain=()=>{},beforeStart=()=>{}}){
   let recording=null,busy=false,player=null,pendingPlayback=false
   const message=text=>{status.textContent=text}

@@ -1,4 +1,4 @@
-import {wireLiveMic} from './live-mic.mjs'
+import {wireLiveMic,wireVoicePrepare} from './live-mic.mjs'
 import {parseDemoDb,startCrmCall,handleCrmTurn,crmCardFor,recordSave} from './autoloan-crm.mjs'
 import {parseGuide,startCall,handleTurn,cardFor,saveLocalCard,chooseRecording} from './autoloan.mjs'
 import {demoCases} from './autoloan-cases.mjs'
@@ -139,6 +139,7 @@ $('newCrmCall').onclick=()=>{
  call=startCrmCall($('crmClient').value,db,journal);$('savedStatus').textContent='';render();$('clientText').focus()
 }
 async function loadDb(){try{const r=await fetch('/autoloan-db.json');if(!r.ok)throw Error('Учебная база недоступна');installDb(await r.text())}catch(e){$('dbStatus').textContent=e.message}}
+wireVoicePrepare({button:$('prepareVoice'),status:$('prepareStatus')})
 wireLiveMic({button:$('micButton'),status:$('micStatus'),beforeStart:()=>{
  if(!ready())throw Error('Методичка ещё загружается. Попробуйте через секунду.')
  if(!call||call.ended){
