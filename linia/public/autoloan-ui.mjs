@@ -1,16 +1,17 @@
 import {wireLiveMic,wireVoicePrepare} from './live-mic.mjs'
 import {parseDemoDb,startCrmCall,handleCrmTurn,crmCardFor,recordSave,readOnlyConsensus} from './autoloan-crm.mjs'
 import {parseGuide,startCall,handleTurn,cardFor,saveLocalCard,chooseRecording} from './autoloan.mjs'
+import {handleSemanticTurn} from './autoloan-semantic-turn.mjs'
 import {demoCases} from './autoloan-cases.mjs'
 const $=id=>document.getElementById(id)
 const storage='linia-autoloan-education-journal-v4'
-let guide=[],call=null,journal=[],db=null
+let guide=[],call=null,journal=[],db=null,semanticReady=false,turnPending=false
 try{const cached=JSON.parse(localStorage.getItem(storage)||'[]');if(Array.isArray(cached))journal=cached.filter(x=>typeof x.id==='string'&&x.id.startsWith('DEMO-')&&x.loanApplicationCreated===false&&x.realContactScheduled===false)}catch{}
 const node=(tag,text,klass)=>{const element=document.createElement(tag);element.textContent=text;if(klass)element.className=klass;return element}
 const ready=()=>guide.length>0
 function controls(){
   const active=!!call&&!call.ended
-  $('clientText').disabled=!active;$('sendTurn').disabled=!active
+  $('clientText').disabled=!active||turnPending;$('sendTurn').disabled=!active||turnPending
   $('saveCall').disabled=!call
   $('newCall').disabled=!ready();$('newCrmCall').disabled=!ready()||!db;$('runCase').disabled=!ready();$('runAll').disabled=!ready()
 }
@@ -97,9 +98,9 @@ $('newCall').onclick=()=>{
   $('savedStatus').textContent=''
   render();$('clientText').focus()
 }
-$('clientForm').onsubmit=e=>{
+$('clientForm').onsubmit=async e=>{
   e.preventDefault()
-  try{handleCrmTurn(call,$('clientText').value,guide);$('clientText').value='';$('micRecovery').textContent='';if(call.ended)save();else render()}
+  try{await submitTurn($('clientText').value,{recognitionCertain:true});}
   catch(err){$('callStatus').textContent=err.message}
 }
 $('saveCall').onclick=save
@@ -141,6 +142,32 @@ $('newCrmCall').onclick=()=>{
 }
 async function loadDb(){try{const r=await fetch('/autoloan-db.json');if(!r.ok)throw Error('Учебная база недоступна');installDb(await r.text())}catch(e){$('dbStatus').textContent=e.message}}
 wireVoicePrepare({button:$('prepareVoice'),status:$('prepareStatus')})
+$('prepareSemantic').onclick=async()=>{
+ if($('prepareSemantic').disabled)return
+ $('prepareSemantic').disabled=true;$('semanticStatus').textContent='Подготавливаю компактный локальный ИИ…'
+ try{const r=await fetch('/semantic-prepare',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(40000)});semanticReady=r.ok&&(await r.json()).ready===true}catch{semanticReady=false}
+ $('semanticStatus').textContent=semanticReady?'Локальный ИИ готов. Используется только для непонятных реплик.':'Локальный ИИ недоступен. Обычный режим продолжает работать.'
+ $('prepareSemantic').disabled=false
+}
+async function submitTurn(text,{recognitionCertain=false,isCurrent=()=>true,signal}={}){
+ if(!call||call.ended)throw Error('Сначала начните разговор по учебной карточке.')
+ if(turnPending)throw Error('Предыдущая реплика ещё обрабатывается.')
+ const target=call,capturedGuide=guide,current=()=>call===target&&guide===capturedGuide&&isCurrent()
+ $('micRecovery').textContent='';$('clientText').value=''
+ turnPending=true;controls()
+ try{
+  const result=await handleSemanticTurn(target,text,capturedGuide,{recognitionCertain,isCurrent:current,choose:semanticReady?async value=>{
+   const abort=signal?AbortSignal.any([signal,AbortSignal.timeout(2600)]):AbortSignal.timeout(2600)
+   const r=await fetch('/semantic-choose',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:value,recognitionCertain}),signal:abort})
+   if(!r.ok)return null
+   return (await r.json()).selection
+  }:null})
+  if(!result||!current())return ''
+  if(target.ended)save();else render()
+  return result.text
+ }finally{turnPending=false;controls()}
+}
+
 wireLiveMic({button:$('micButton'),manualButton:$('manualMic'),playButton:$('playMicReply'),status:$('micStatus'),readOnlyConsensus:(a,b)=>readOnlyConsensus(call,a,b,guide),onTiming:t=>{$('micTiming').textContent='Последняя реплика: ожидание тишины '+t.endpointMs+' мс · распознавание '+(t.asrMode==='stream'?'потоковое ':'пакетное ')+t.asrMs+' мс · решение '+t.decisionMs+' мс · первый синтез '+t.ttsMs+' мс · до запуска звука ~'+t.firstPlaybackMs+' мс.'},shouldContinue:()=>!!call&&!call.ended,beforeStart:async()=>{
  if(!ready())throw Error('Методичка ещё загружается. Попробуйте через секунду.')
  if(!call||call.ended){
@@ -153,12 +180,6 @@ wireLiveMic({button:$('micButton'),manualButton:$('manualMic'),playButton:$('pla
  $('micStatus').textContent='Подготавливаю локальные модели до начала разговора. Микрофон выключен; можно остановить.'
  const prepared=await fetch('/live-prepare',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:new Uint8Array(0),signal:AbortSignal.timeout(100000)})
  if(!prepared.ok||!(await prepared.json()).prepared)throw Error('Не удалось подготовить голосовые модели. Повторите запуск или используйте текст.')
-},onUncertain:({text,alternate})=>{if(call&&!call.ended){$('clientText').value=text;$('micRecovery').textContent='Варианты распознавания: '+text+(alternate?' / '+alternate:'')+'. Можно повторить голосом или исправить текст и отправить.'}},sendText:async text=>{
- if(!call||call.ended)throw Error('Сначала начните разговор по учебной карточке.')
- $('micRecovery').textContent='';$('clientText').value=''
- const result=handleCrmTurn(call,text,guide)
- if(call.ended)save();else render()
- return result.text
-}})
+},onUncertain:({text,alternate})=>{if(call&&!call.ended){$('clientText').value=text;$('micRecovery').textContent='Варианты распознавания: '+text+(alternate?' / '+alternate:'')+'. Можно повторить голосом или исправить текст и отправить.'}},sendText:submitTurn})
 fetch('/live-status').then(r=>r.json()).then(c=>$('micStatus').textContent=c.asr&&c.tts?'Локальные модели готовы к запуску. Начните разговор, затем нажмите кнопку микрофона.':'Локальные модели не установлены; продолжите текстом или прослушайте готовые звонки.').catch(()=>$('micStatus').textContent='Локальный звук недоступен; продолжите текстом.')
 render();void defaultGuide();void loadDb()

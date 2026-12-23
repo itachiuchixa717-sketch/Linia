@@ -260,7 +260,7 @@ export function wireLiveMic({button,status,sendText,onUncertain=()=>{},beforeSta
    let reply
    if(resolved.kind==='empty'){reply='Не расслышал вас. Повторите, пожалуйста.'}
    else if(resolved.kind==='clarify'){onUncertain(resolved);reply=resolved.reply}
-   else{message('Распознано: '+resolved.text);reply=await sendText(resolved.text)}
+   else{message('Распознано: '+resolved.text);reply=await sendText(resolved.text,{recognitionCertain:result.uncertain===false,isCurrent:()=>current(id),signal:controller.signal})}
    timing.decisionMs=Math.round(performance.now()-decisionStarted)
    timing.recognition=resolved.kind
    if(!current(id))return
