@@ -80,6 +80,12 @@ function stateFor(text, history) {
     if (!d.active) return
     const permission = !uncertain.test(s)
     const correction = retry.test(s)
+    // Retracting an earlier site-scope answer invalidates only that network's observation.
+    // A later unrelated report must not silently restore the withdrawn result.
+    if (correction && !permission && otherSites.test(s)) {
+      const withdrawnNetwork = networkOf(s) ?? d.devices[d.focus]?.network ?? d.net
+      if (withdrawnNetwork) delete d.otherSites[withdrawnNetwork]
+    }
     // An underspecified correction must not leave the previous result trusted.
     if (correction && (!permission || !resultOf(s) && !networkOf(s))) {
       // A standalone «нет» can be the answer to a scoped question; do not infer scope without evidence.
