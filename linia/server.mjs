@@ -70,6 +70,10 @@ const server=createServer(async(req,res)=>{
   const send=(code,v)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(v))}
   if(req.headers.host!==host||req.headers.origin&&req.headers.origin!==origin) return send(403,{})
   try{
+    if(req.url==='/network-dialogue.mjs'&&req.method==='GET'){
+      const bytes=await readFile(new URL('./network-dialogue.mjs',import.meta.url))
+      res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8'});res.end(bytes);return
+    }
     if(['/capture.mjs','/addons.mjs'].includes(req.url)&&req.method==='GET'){
       const bytes=await readFile(new URL('./public'+req.url,import.meta.url))
       res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8'});res.end(bytes);return

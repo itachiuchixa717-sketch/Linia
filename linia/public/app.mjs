@@ -1,5 +1,5 @@
-import {turnListener,dialogueParts} from './engine.mjs'
-import {examples,parseBook,plan,reserve,demoQueue,simulate,supportBook,supportExamples,diagnosticExamples,supportFeedback,resolveDiagnosis,refineReply,classifyTicket,pilotReport,hearingCheck,speechParts,speechQueue} from './engine.mjs'
+import {turnListener,dialogueParts,planBrowserTurn} from './engine.mjs'
+import {examples,parseBook,reserve,demoQueue,simulate,supportBook,supportExamples,diagnosticExamples,resolveDiagnosis,refineReply,classifyTicket,pilotReport,speechParts,speechQueue} from './engine.mjs'
 import {createRecorder,makeArchive,readArchive,csvReport,callbackCalendar,phoneRecordings,voiceStudio,phraseBuffer} from './addons.mjs'
 
 const $=id=>document.getElementById(id)
@@ -902,7 +902,7 @@ async function ask(text,recognition){
   const controller=pending=new AbortController()
   const pilot=$('support').checked
   const book=currentBook()
-  const p=hearingCheck(text,recognition,turns)||supportFeedback(text,turns,book)||plan(text,book,turns)
+  const p=planBrowserTurn(text,book,turns,recognition,{support:pilot})
   add({text,user:true,confidence:recognition?.confidence,uncertain:recognition?.uncertain})
   if(!manual)$('summary').value=turns.filter(t=>t.user).map(t=>t.uncertain?'[неразборчиво]':t.text).join(' · ').slice(-1900)
   busy=true;state()

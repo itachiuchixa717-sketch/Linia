@@ -1,3 +1,5 @@
+import {planNetworkTurn,clarifyUncertainNetwork} from '../network-dialogue.mjs'
+
 export const examples = [
   ['Сколько стоит подключение?|Цена подключения|Стоимость подключения', 'Подключение бесплатное. Оплачивается только выбранный тариф.'],
   ['Какие есть тарифы?|Сколько стоит тариф?|Тарифы', 'В учебном примере «Старт» стоит 490 рублей в месяц, а «Команда» — 990 рублей.'],
@@ -356,6 +358,23 @@ export function hearingCheck(text,recognition,history){
     prev?.diagnosis?.choices?.length?'Какой вариант вы назвали — '+new Intl.ListFormat('ru',{type:'disjunction'}).format(prev.diagnosis.choices)+'?':
     'Я не расслышал часть фразы. Повторите, пожалуйста, последний вопрос.'
   return {route:'Проверка связи',answer:question,connection:true}
+}
+
+// The local text preview uses the same conservative network reasoning as the
+// phone flow. Keep ordinary FAQs and call-control decisions unchanged; an
+// uncertain transcription can only ask for clarification, never create facts.
+export function planBrowserTurn(text,book,history,recognition,{support=false}={}){
+  const hearing=hearingCheck(text,recognition,history)
+  if(hearing){
+    const prior=history.findLast(t=>!t.user&&!t.connection&&!t.hold&&t.route!=='Пауза')
+    if(support&&!prior?.solution&&!prior?.diagnosis?.choices?.length)
+      return clarifyUncertainNetwork(text,recognition,history)||hearing
+    return hearing
+  }
+  const ordinary=supportFeedback(text,history,book)||plan(text,book,history)
+  if(!support||ordinary.status||ordinary.confirmed||ordinary.doNotCall||ordinary.hold||ordinary.connection||ordinary.route==='Сценарий')
+    return ordinary
+  return planNetworkTurn(text,history)||ordinary
 }
 
 export const supportExamples=[
