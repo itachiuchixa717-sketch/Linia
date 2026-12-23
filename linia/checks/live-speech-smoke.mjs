@@ -1,0 +1,56 @@
+// Manual Windows CPU smoke against a permitted synthetic two-role WAV from the
+// demo renderer. No microphone, audio disk write, CRM or telephone calls.
+import assert from 'node:assert/strict'
+import {createServer} from 'node:http'
+import {readFile} from 'node:fs/promises'
+import {join} from 'node:path'
+import {performance} from 'node:perf_hooks'
+import {createLiveSpeech} from '../live-speech.mjs'
+import {resamplePCM} from '../public/live-mic.mjs'
+const [lab,results]=process.argv.slice(2)
+if(!lab||!results)throw Error('usage: node checks/live-speech-smoke.mjs <LiniaLab> <synthetic results>')
+let speech
+const server=createServer(async(req,res)=>{if(!await speech.handle(req,res)){res.writeHead(404);res.end()}})
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+const origin='http://127.0.0.1:'+server.address().port
+speech=createLiveSpeech({origin,lab})
+const post=(path,type,body,orig=origin)=>fetch(origin+path,{method:'POST',headers:{Origin:orig,'Content-Type':type},body})
+try{
+  const status=await fetch(origin+'/live-status').then(r=>r.json())
+  assert.deepEqual(status,{asr:true,tts:true})
+  const rejected=await post('/live-asr','application/octet-stream',new Uint8Array(8000),'https://example.test')
+  assert.equal(rejected.status,403)
+  const report=JSON.parse(await readFile(join(results,'audio-report.json'),'utf8'))
+  const sample=report.calls[0], segment=sample.segments.find(s=>s.speaker==='client')
+  const wav=await readFile(join(results,sample.file))
+  assert.equal(wav.toString('ascii',0,4),'RIFF')
+  let rate,dataStart,dataSize
+  for(let at=12;at+8<=wav.length;){
+    const type=wav.toString('ascii',at,at+4),size=wav.readUInt32LE(at+4)
+    if(type==='fmt '){assert.equal(wav.readUInt16LE(at+8),1);assert.equal(wav.readUInt16LE(at+10),1);rate=wav.readUInt32LE(at+12);assert.equal(wav.readUInt16LE(at+22),16)}
+    if(type==='data'){dataStart=at+8;dataSize=size;break}
+    at+=8+size+(size%2)
+  }
+  assert.ok(rate&&dataStart&&dataSize)
+  const begin=Math.floor(segment.start_s*rate),end=Math.ceil(segment.end_s*rate)
+  const samples=new Float32Array(end-begin)
+  for(let i=begin;i<end;i++)samples[i-begin]=wav.readInt16LE(dataStart+i*2)/32768
+  const pcm=resamplePCM([samples],rate)
+  for(let i=0;i<2;i++){
+    const start=performance.now(), response=await post('/live-asr','application/octet-stream',pcm)
+    assert.equal(response.status,200)
+    const result=await response.json()
+    assert.match(result.text,/документ/i);assert.match(result.text,/кредит/i);assert.ok(result.uncertain||result.text.includes('автокредит'))
+    console.log(JSON.stringify({asrMs:Math.round(performance.now()-start),...result}))
+  }
+  const reply=sample.segments.find((s,i)=>i>0&&s.speaker==='operator').text
+  for(let i=0;i<2;i++){
+    const start=performance.now(), response=await post('/live-tts','application/json',JSON.stringify({text:reply}))
+    assert.equal(response.status,200)
+    const audio=Buffer.from(await response.arrayBuffer())
+    assert.equal(audio.toString('ascii',0,4),'RIFF')
+    assert.ok(audio.length>10000)
+    console.log(JSON.stringify({ttsMs:Math.round(performance.now()-start),bytes:audio.length}))
+  }
+  console.log('local ASR/TTS HTTP synthetic smoke OK; no real microphone')
+}finally{speech.close();await new Promise(resolve=>server.close(resolve))}
