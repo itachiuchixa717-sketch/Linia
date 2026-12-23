@@ -1,4 +1,4 @@
-import {turnListener,dialogueParts,planBrowserTurn} from './engine.mjs'
+import {turnListener,dialogueParts,planBrowserTurn,browserTicketSummary} from './engine.mjs'
 import {examples,parseBook,reserve,demoQueue,simulate,supportBook,supportExamples,diagnosticExamples,resolveDiagnosis,refineReply,classifyTicket,pilotReport,speechParts,speechQueue} from './engine.mjs'
 import {createRecorder,makeArchive,readArchive,csvReport,callbackCalendar,phoneRecordings,voiceStudio,phraseBuffer} from './addons.mjs'
 
@@ -904,7 +904,7 @@ async function ask(text,recognition){
   const book=currentBook()
   const p=planBrowserTurn(text,book,turns,recognition,{support:pilot})
   add({text,user:true,confidence:recognition?.confidence,uncertain:recognition?.uncertain})
-  if(!manual)$('summary').value=turns.filter(t=>t.user).map(t=>t.uncertain?'[неразборчиво]':t.text).join(' · ').slice(-1900)
+  if(!manual)$('summary').value=browserTicketSummary(turns,{support:pilot})
   busy=true;state()
   let r=p
   if(!p.answer){
@@ -929,6 +929,7 @@ async function ask(text,recognition){
   r=refineReply(resolveDiagnosis(p,r),turns)
   const solution=!!r.solution||(pilot||book.some(x=>x.a===r.answer&&x.steps?.length))&&['Библиотека','Лёгкая','Сильная'].includes(r.route)
   add({...r,solution,text:r.answer,decisionMs:Math.round(performance.now()-requestTime)},requestTime)
+  if(!manual)$('summary').value=browserTicketSummary(turns,{support:pilot})
   if(solution)$('hint').textContent='Ответ помог? Скажите «Помогло» или «Не помогло».'
   else if(pilot)$('hint').textContent=r.status?'Завершите разговор, чтобы сохранить итог.':'Ответьте на уточняющий вопрос, чтобы продолжить диагностику.'
   chips()

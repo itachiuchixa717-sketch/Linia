@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {planBrowserTurn,supportExamples,classifyTicket} from '../public/engine.mjs'
+import {planBrowserTurn,supportExamples,classifyTicket,browserTicketSummary} from '../public/engine.mjs'
 
 test('browser text support follows a changed network without guessing a solved problem',()=>{
   const turns=[]
@@ -38,4 +38,25 @@ test('non-support mode does not silently change its ordinary planner',()=>{
   const p=planBrowserTurn('На ноутбуке сайт не открывается.',[],[],null)
   assert.equal(p.network,undefined)
   assert.equal(planBrowserTurn('Как проверить статус заявки?',supportExamples,[],null,{support:true}).route,'Библиотека')
+})
+
+test('card summary contains current observations and actual next step, not withdrawn claims',()=>{
+  const turns=[]
+  const submit=text=>{
+    const p=planBrowserTurn(text,supportExamples,turns,null,{support:true})
+    turns.push({user:true,text},{...p,text:p.answer})
+    return browserTicketSummary(turns,{support:true})
+  }
+  submit('На ноутбуке сайт не открывается через домашний Wi-Fi.')
+  const before=submit('Другие сайты на домашнем Wi-Fi открываются.')
+  assert.match(before,/Другие сайты \(Wi-Fi\): открываются/)
+  const pending=submit('Точнее, остальные страницы я не проверял.')
+  assert.match(pending,/требуют подтверждения/)
+  assert.doesNotMatch(pending,/Другие сайты \(Wi-Fi\): открываются/)
+  const after=submit('На ноутбуке сайт по-прежнему не открывается.')
+  assert.match(after,/Ноутбук \(Wi-Fi\): сайт не открывается/)
+  assert.doesNotMatch(after,/Другие сайты \(Wi-Fi\): открываются/)
+  assert.match(after,/Следующий вопрос: Другие сайты/)
+  assert.equal(turns.filter(t=>t.user).length,4)
+  assert.match(browserTicketSummary(turns),/Точнее, остальные страницы я не проверял/)
 })

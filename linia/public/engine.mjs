@@ -377,6 +377,34 @@ export function planBrowserTurn(text,book,history,recognition,{support=false}={}
   return planNetworkTurn(text,history)||ordinary
 }
 
+// Preserve the complete transcript in turns; the editable card comment should
+// communicate the latest evidence and the actual question to be answered next.
+export function browserTicketSummary(turns,{support=false}={}){
+  const transcript=()=>turns.filter(t=>t.user).map(t=>t.uncertain?'[неразборчиво]':t.text).join(' · ').slice(-1900)
+  const last=turns.at(-1), facts=last?.network?.facts
+  if(!support||!facts?.active||last.user||last.interrupted)return transcript()
+  const step='Следующий вопрос: '+last.text
+  if(facts.correctionPending)return 'Клиент уточняет прежние сведения; текущие результаты требуют подтверждения. '+step
+  const devices={laptop:'Ноутбук',phone:'Телефон',computer:'Компьютер',tablet:'Планшет'}
+  const networks={wifi:'Wi-Fi','office-wifi':'офисный Wi-Fi','guest-wifi':'гостевой Wi-Fi','different-wifi':'другой Wi-Fi',mobile:'мобильная сеть',wired:'кабель',hotspot:'точка доступа'}
+  const networkLabel=n=>networks[n]||'сеть не уточнена'
+  const result=r=>r==='works'?'сайт открывается':r==='fails'?'сайт не открывается':null
+  const evidence=[]
+  for(const [device,info] of Object.entries(facts.devices)){
+    const observation=facts.observations.find(x=>x.device===device&&x.network===info.network)
+    const name=devices[device]||'Устройство'
+    if(observation&&result(observation.result))evidence.push(`${name} (${networkLabel(info.network)}): ${result(observation.result)}`)
+    else if(info.network)evidence.push(`${name} (${networkLabel(info.network)}): результат не уточнён`)
+  }
+  for(const [net,outcome] of Object.entries(facts.otherSites)){
+    if(outcome==='works'||outcome==='fails')evidence.push(`Другие сайты (${networkLabel(net)}): ${outcome==='works'?'открываются':'не открываются'}`)
+  }
+  if(facts.browser?.result==='works')evidence.push(`${facts.browser.kind==='private'?'В приватном окне':'В другом браузере'}: сайт открывается`)
+  if(facts.extensionsTried)evidence.push('Клиент сообщает о проверке расширений')
+  if(facts.cacheTried)evidence.push('Клиент сообщает о проверке кеша')
+  return [evidence.length?'Со слов клиента: '+evidence.join('; ')+'.':'Недостаточно сведений о доступности сайта.',step].join(' ').slice(0,1000)
+}
+
 export const supportExamples=[
   {q:'Как проверить статус заявки?|Где посмотреть статус заявки?',a:'В учебном кабинете откройте «Поддержка», затем «Мои заявки». Последний статус указан рядом с номером обращения.',
     steps:['Проверьте, что вошли в тот же аккаунт, из которого отправили заявку.','Если включён фильтр по датам, сбросьте его и найдите заявку по номеру.']},
