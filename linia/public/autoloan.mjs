@@ -34,22 +34,58 @@ export function parseGuide(source) {
     return {id,topic:topic.trim(),phrases:phrases.map(norm),answer:answer.trim(),nextStep:nextStep.trim(),followup:followup?.trim()||'Я отмечу следующий шаг в учебной карточке для специалиста.',sourceUrl:typeof sourceUrl==='string'&&sourceUrl.startsWith('https://www.tbank.ru/')?sourceUrl:null,sourceDate:typeof sourceDate==='string'?sourceDate:null}
   })
 }
-export function matchGuide(text,guide) {
-  const clean=norm(text), q=terms(clean)
-  if(!clean)return null
-  const hits=guide.map(item=>{
-    let score=0
-    for(const phrase of item.phrases){
-      const p=terms(phrase),common=[...p].filter(x=>q.has(x)).length
-      if(contains(clean,phrase))score=Math.max(score,10+Math.min(3,phrase.split(' ').length))
-      else if(common>=2&&common>=Math.ceil(p.size*.75))score=Math.max(score,common)
-    }
-    return {item,score}
-  }).filter(x=>x.score).sort((a,b)=>b.score-a.score)
-  if(!hits.length)return null
-  if(hits[1]&&hits[0].score-hits[1].score<=1)return {ambiguity:[hits[0].item.topic,hits[1].item.topic]}
-  return hits[0].item
+// Local semantic features for built-in guide topics; no generative model or network.
+const concepts={
+ 'FAQ-01': ['покупка у частного продавца',q=>has(q,/частни|частн[а-яa-z]* лиц|частн[а-яa-z]* продав|с рук|без автосалон|не в салон|физическ[а-яa-z]* лиц|владельц|хозяин|обычн[а-яa-z]* человек/)&&has(q,/куп|покуп|приобрест|взять|брать|беру|продав|продаст|продает|автосалон|с рук/)],
+ 'FAQ-02': ['документы для залога',q=>has(q,/документ|бумаг|стс|свидетельств[а-яa-z]* о регистрац|свидетельство|регистраци[а-яa-z]* документ|фото/)&&has(q,/залог|покупк|купил|приобрел|предостав|переда|отправ|загруз|понадоб|нуж|оформ|собира/) ],
+ 'FAQ-03': ['срок передачи документов',q=>has(q,/документ|бумаг|стс|залог|свидетельств/)&&has(q,/сколько\s*(?:дней|времени|недель|месяцев)|в какой срок|до какого|крайний срок|к какому|когда|успеть|не опозда/)],
+ 'FAQ-04': ['изменение условий до подписания',q=>has(q,/подпис|договор/)&&has(q,/до подпис|перед подпис|не подпис|еще не заключ|пока не заключ|не заключал|не заключил|не оформил/) &&has(q,/меня|измен|поменя|передум|друг[а-яa-z]* сумм|больш[а-яa-z]* сумм|меньш[а-яa-z]* сумм|друг[а-яa-z]* срок|пересмотр|услови|поступят|получ/)],
+ 'FAQ-05': ['частичное досрочное погашение',q=>has(q,/частич|част[а-яa-z]* долг|сверх|побольш|лишн[а-яa-z]* (?:сумм|денег)|больше (?:платеж|обычн|план|положен|ежемесяч)|переплат|уменьш|сниз|меньше (?:плат|внос)|сократ[а-яa-z]* срок/)&&has(q,/погас|погаш|плат|внес|внос|график|ежемесяч|сократ[а-яa-z]* срок/)],
+ 'FAQ-06': ['полное досрочное погашение',q=>has(q,/полност|целиком|весь (?:долг|кредит)|всю (?:сумм|задолж)|закры|рассчитаться/)&&has(q,/досроч|раньше|кредит|долг|погас|задолж|сумм/) ],
+ 'FAQ-07': ['снятие залога после закрытия',q=>has(q,/залог|обременен|ограничен/)&&has(q,/сня|сним|убер|исчез|прекрат|закры|погас|погаш|освобод/)]
 }
+const has=(q,r)=>r.test(q)
+const stopForeign=q=>has(q,/(?:процентн[а-яa-z]* ставк|ставк[а-яa-z]*|годовы[а-яa-z]* процент|одобр|отказ[а-яa-z]* кредит|шанс[а-яa-z]* получ|кредитн[а-яa-z]* истор|аванс|страхов|в наличии|стоимость машин|цена машин|стоимость автомобил|какой банк|ваш банк)/)
+// Avoid routing an explicit negative intention to advice on how to perform it;
+// retain valid pre-signing ("не подписал") and non-dealership ("не в салоне") facts.
+const rejects=(id,q)=>{
+ if(id==='FAQ-06')return has(q,/(?:не (?:хочу|собираюсь|планирую|буду|могу|надо|нужно) (?:полност[а-яa-z]* )?(?:закрыв|закры|погас)|не полност[а-яa-z]*|не весь долг|не всю сумм)/)||has(q,/(?:частич|част[а-яa-z]* долг|только част)/)&&!has(q,/полност|целиком|весь долг|весь кредит/)
+ if(id==='FAQ-05')return has(q,/не частич|не часть долга|не хочу (?:частич[а-яa-z]* )?(?:погас|внос|плат)/)
+ if(id==='FAQ-04')return has(q,/(?:уже|вчера) подписал|после подписан|подписал договор,? (?:но|и)/)&&!has(q,/не подпис/)
+ if(id==='FAQ-01')return has(q,/не (?:хочу|буду|собираюсь|планирую) (?:покуп[а-яa-z]* |куп[а-яa-z]* |брать )?(?:у частн|с рук)/)
+ return false
+}
+export function matchGuide(text,guide,context={}) {
+ const q=norm(text), qWords=terms(q)
+ if(!q||stopForeign(q))return null
+ const scores=guide.map(item=>{
+  if(rejects(item.id,q))return {item,score:0}
+  let score=0
+  for(const raw of item.phrases){
+   const phrase=norm(raw),p=terms(phrase),common=[...p].filter(x=>qWords.has(x)).length
+   if(contains(q,phrase))score=Math.max(score,10+Math.min(3,phrase.split(' ').length))
+   else if(common>=2&&common>=Math.ceil(p.size*.75))score=Math.max(score,common)
+  }
+  const semantic=concepts[item.id]
+  if(semantic&&norm(item.topic)===semantic[0]&&semantic[1](q))score=Math.max(score,8)
+  // Timing questions on documents outrank similarly matching document content.
+  if((item.id==='FAQ-02'||item.id==='FAQ-03')&&has(q,/сколько\s*(?:дней|времени|недель|месяцев)|в какой срок|до какого|когда|крайний срок|успеть/)&&!has(q,/какие (?:документ|бумаг)|что (?:нужно )?(?:предостав|отправ)/)&&!has(q,/ или /)){
+    if(item.id==='FAQ-02')score=0
+  }
+  // Anaphora is allowed only after the actual source was selected earlier.
+  if(context.lastFAQ?.id==='FAQ-02'&&item.id==='FAQ-03'&&norm(item.topic)===concepts['FAQ-03'][0]&&has(q,/^(?:а )?(?:сколько (?:на это |у меня )?(?:времени|дней)|в какой срок|до какого числа|когда нужно (?:это )?сделать)(?:\s|$)/))score=Math.max(score,9)
+  if(context.lastFAQ?.id==='FAQ-05'&&item.id==='FAQ-06'&&norm(item.topic)===concepts['FAQ-06'][0]&&has(q,/^(?:а )?(?:если (?:потом |позже )?)?(?:а )?(?:полностью|целиком|всю сумму|весь долг)(?:\s|$)/))score=Math.max(score,9)
+  // If explicitly asking about the effect on collateral after closure,
+  // don't confuse it with instructions for closing the debt.
+  if(item.id==='FAQ-06'&&has(q,/залог|обременен/)&&has(q,/сня|сним|убер|исчез|освобод|что с/))score=0
+  return {item,score}
+ }).filter(x=>x.score).sort((a,b)=>b.score-a.score)
+ if(!scores.length)return null
+ const [first,second]=scores
+ if(second&&(first.score-second.score<=1||(has(q,/ или /)&&second.score>=8)))return {ambiguity:[first.item.topic,second.item.topic]}
+ return first.item
+}
+
 const reply=(text,source=null,action='',escalated=false)=>({speaker:'operator',text,source,action,escalated})
 export function startCall(caseId='DEMO-CALL-001',name='Учебный клиент',existingCard=null) {
   if(!/^DEMO-[A-Z0-9-]{1,50}$/.test(caseId))throw Error('Используйте идентификатор DEMO-…')
@@ -101,7 +137,7 @@ export function handleTurn(call,text,guide) {
     const prev=call.turns.findLast(x=>x.speaker==='operator')
     result=reply(prev.text,prev.source,prev.action,prev.escalated)
   }else{
-    const hit=matchGuide(input,guide)
+    const hit=matchGuide(input,guide,{lastFAQ:call.lastFAQ})
     if(hit?.ambiguity){
       result=reply('Уточните, пожалуйста: '+hit.ambiguity.join(' или ')+'?',null,'Уточнить тему обращения.')
     }else if(hit){
