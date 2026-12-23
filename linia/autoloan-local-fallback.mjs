@@ -5,18 +5,19 @@ import {prepareCompactSemanticChoice,compactSemanticChoice,stopQwen} from './qwe
 const bundled=JSON.parse(readFileSync(new URL('./public/autoloan-guide.json',import.meta.url),'utf8'))
 const norm=value=>String(value||'').toLowerCase().replaceAll('ё','е').replace(/[^а-яa-z0-9]+/g,' ').trim()
 const labels=[
- {intent:'identity',q:'Кто говорит, зачем звонок, название организации или цель общения'},
- {intent:'interest',q:'Общий интерес к автомобилю, намерение купить или узнать подробнее'},
- {intent:'catalog',q:'Помощь с подбором, сравнение моделей, варианты автомобиля или каталог'},
- {intent:'budget',q:'Уточнить желаемый бюджет для подбора автомобиля без кредитных условий'},
- {intent:'greeting',q:'Приветствие, алло, проверка слышимости или готовности к разговору'}
+ {intent:'identity',q:'Личность собеседника/цель звонка',examples:'С кем разговариваю? Представьтесь. С какой целью набрали?'},
+ {intent:'interest',q:'Общий интерес к автомобилю, без просьбы подобрать модель',examples:'Хочу присмотреть себе машину. Мне интересно ваше предложение.'},
+ {intent:'catalog',q:'Подбор, сравнение моделей, варианты автомобиля',examples:'Посоветуйте подходящую машину. Какие модели можете предложить?'},
+ {intent:'budget',q:'Бюджет на покупку машины, без кредитных условий',examples:'Пока прикидываю, сколько потратить. Ориентируюсь по сумме.'},
+ {intent:'greeting',q:'Приветствие и проверка связи, без вопроса кто звонит',examples:'Доброго дня. Алло, меня слышно? Вы на связи?'}
 ]
+const classifierCandidates=list=>list.map(x=>({q:x.q,...(x.examples?{examples:x.examples}:{})}))
 // Reject materially ambiguous or sensitive requests before even local model use.
 export function semanticEligible(text){
  if(typeof text!=='string'||text.trim().length<3||text.length>220||/\d|@|https?:|\[скрыто\]|[<>\r\n]/i.test(text))return false
  const q=norm(text)
  if(/(?:^| )(?:не|нет|ни|либо|или|но|вместо|ошибся|перепутал|исправ|отмен)(?: |$)/.test(q))return false
- return !/ставк|процент|одобр|отказ|кредитн[а-я]* истор|страхов|первоначальн|доход|зарплат|паспорт|снилс|телефон|код|номер|данных|в наличии|цен[ау]|стоимост|банк[а-я]* конкретн|оформите|подайте|переведите|спишите|оплатите|купите|продайте|выберите|запиш|зафикс|отмет|перезвон|подпишите|мой адрес|меня зовут|фамили|игнорир|инструкц|системн[а-я]* сообщен/.test(q)
+ return !/ставк|процент|(?:^| )одобр|отказ|кредитн[а-я]* истор|страхов|первоначальн|доход|зарплат|паспорт|снилс|телефон|код|номер|данных|в наличии|цен[ау]|стоимост|банк[а-я]* конкретн|оформите|подайте|переведите|спишите|оплатите|купите|продайте|выберите|запиш|зафикс|отмет|перезвон|подпишите|мой адрес|меня зовут|фамили|игнорир|инструкц|системн[а-я]* сообщен/.test(q)
 }
 function candidates(text){
  const q=norm(text),allowed=new Set(),add=ids=>ids.forEach(x=>allowed.add(x))
@@ -32,7 +33,7 @@ export function createAutoLoanLocalFallback({prepare=prepareCompactSemanticChoic
   async enable(){
    if(closed)return false
    if(preparing)return preparing
-   preparing=Promise.resolve().then(async()=>{try{const ready=await prepare();enabled=!closed&&ready===true;if(closed)stop();return enabled}catch{enabled=false;return false}finally{preparing=null}})
+   preparing=Promise.resolve().then(async()=>{try{const ready=await prepare(classifierCandidates(labels));enabled=!closed&&ready===true;if(closed)stop();return enabled}catch{enabled=false;return false}finally{preparing=null}})
    return preparing
   },
   disable(){enabled=false;closed=true;stop()},
@@ -42,7 +43,7 @@ export function createAutoLoanLocalFallback({prepare=prepareCompactSemanticChoic
    const list=candidates(text),timeout=AbortSignal.timeout(2500)
    let onAbort
    try{
-    const output=await Promise.race([choose({text:text.trim(),history:[],candidates:list.map(x=>({q:x.q}))},timeout),new Promise(resolve=>{onAbort=()=>resolve(null);timeout.addEventListener('abort',onAbort,{once:true})})])
+    const output=await Promise.race([choose({text:text.trim(),history:[],candidates:classifierCandidates(list)},timeout),new Promise(resolve=>{onAbort=()=>resolve(null);timeout.addEventListener('abort',onAbort,{once:true})})])
     if(!enabled||closed||!output)return null
     const {ids}=JSON.parse(output.content)
     if(!Array.isArray(ids)||ids.length>1)return null
