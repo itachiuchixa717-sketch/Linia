@@ -25,6 +25,28 @@ export function resolveRecognition(result){
  if(alternate&&(normalized(text)===normalized(alternate)||(core(text)&&core(text)===core(alternate))))return {kind:'accepted',text:alternate.length>text.length?alternate:text}
  return {kind:'clarify',text,alternate,reply:'Извините, не совсем расслышал. Повторите, пожалуйста, этот вопрос.'}
 }
+// Split only at a natural sentence boundary; avoid short standalone greetings,
+ // abbreviations, decimals and splitting a single thought mid-sentence.
+export function splitReplySpeech(reply){
+ const text=reply.trim()
+ if(text.length<70)return [text]
+ for(const match of text.matchAll(/[.!?…]\s+(?=[А-ЯЁA-Z])/g)){
+   const end=match.index+1, first=text.slice(0,end), rest=text.slice(end).trimStart()
+   if(first.length<25||first.length>150||rest.length<25)continue
+   if((first.match(/[А-Яа-яЁёA-Za-z]+/g)||[]).length<4)continue
+   if(match[0][0]==='.'&&(!/[а-яё]{4,}\.$/u.test(first)||/(?:^|\s)(?:тыс|млн|млрд|мин|сек|руб|коп|напр|прим|проч|доп)\.$/iu.test(first)))continue
+   return [first,rest]
+ }
+ return [text]
+}
+// Sequential inference, overlapping only the next inference with playback.
+// Wrapping the prefetched result prevents unhandled rejection while audio plays.
+export async function prepareReplySpeech(reply,synthesize,isCurrent=()=>true){
+ const [first,rest]=splitReplySpeech(reply)
+ const audio=await synthesize(first)
+ const next=rest&&isCurrent()?Promise.resolve().then(()=>isCurrent()?synthesize(rest):null).then(audio=>({audio}),error=>({error})):null
+ return {audio,next}
+}
 // Explicit user action only; no microphone, audio or CRM input is requested.
 export function wireVoicePrepare({button,status,request=fetch}){
  let preparing=false
@@ -85,16 +107,33 @@ export function wireLiveMic({button,status,sendText,onUncertain=()=>{},beforeSta
   if(!current(id))return
   if(typeof reply!=='string'||!reply.trim()){await continueListening(id);return}
   phaseTo('processing','Готовлю локальный ответ…')
-  const response=await fetch('/live-tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:reply}),signal:AbortSignal.any([controller.signal,AbortSignal.timeout(60000)])})
-  if(!response.ok)throw Error('Ответ есть в чате, озвучивание недоступно.')
-  const blob=await response.blob()
+  const synthesize=async text=>{
+   const response=await fetch('/live-tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text}),signal:AbortSignal.any([controller.signal,AbortSignal.timeout(60000)])})
+   if(!response.ok)throw Error('Ответ есть в чате, озвучивание недоступно.')
+   return response.blob()
+  }
+  const prepared=await prepareReplySpeech(reply,synthesize,()=>current(id))
   if(!current(id))return
-  objectUrl=URL.createObjectURL(blob);player=new Audio(objectUrl)
-  player.onended=()=>{void continueListening(id)}
-  player.onerror=()=>{if(current(id))stop('Звук недоступен. Ответ остался в чате.')}
-  phaseTo('speaking','Оператор отвечает. Микрофон выключен.')
-  try{await player.play()}
-  catch{if(current(id))phaseTo('waiting-play','Нажмите «Воспроизвести ответ». Микрофон выключен.')}
+  async function playPart(blob,next){
+   if(!current(id))return
+   clearPlayer()
+   objectUrl=URL.createObjectURL(blob);player=new Audio(objectUrl)
+   player.onended=async ()=>{
+    if(!current(id))return
+    if(!next){await continueListening(id);return}
+    clearPlayer()
+    phaseTo('processing','Готовлю продолжение ответа. Микрофон выключен.')
+    const result=await next
+    if(!current(id))return
+    if(result.error||!result.audio){stop('Озвучивание продолжения недоступно. Полный ответ остался в чате.');return}
+    try{await playPart(result.audio,null)}catch{if(current(id))stop('Звук недоступен. Ответ остался в чате.')}
+   }
+   player.onerror=()=>{if(current(id))stop('Звук недоступен. Ответ остался в чате.')}
+   phaseTo('speaking','Оператор отвечает. Микрофон выключен.')
+   try{await player.play()}
+   catch{if(current(id))phaseTo('waiting-play','Нажмите «Воспроизвести ответ». Микрофон выключен.')}
+  }
+  await playPart(prepared.audio,prepared.next)
  }
  async function processTurn(r,blocks){
   const id=r.id
