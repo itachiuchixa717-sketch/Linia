@@ -55,3 +55,14 @@ test('uncertain identity question replies directly for small-talk paraphrases an
  }
  for(const [text,alternate] of [['извините кто это','больше не звоните'],['кто это','теперь интересует Kia K5'],['кто это','в пятницу после шести']])assert.equal(resolveRecognition({text,alternate,uncertain:true}).kind,'clarify')
 })
+
+test('user reported identity and general shopping interest are conversational not referrals',async()=>{
+ const {startCrmCall,parseDemoDb,handleCrmTurn}=await import('../public/autoloan-crm.mjs')
+ const g=parseGuide(read('autoloan-guide.json')),db=parseDemoDb(read('autoloan-db.json')),c=startCrmCall(db.clients[0].id,db)
+ const before=JSON.stringify(c.interest)
+ for(const q of ['извините кто мне звонит','а кто сейчас со мной разговаривает','представьтесь пожалуйста','что за компания','интересует машина','я ищу автомобиль','да интересует','какие модели можете предложить']){
+  const r=handleCrmTurn(c,q,g);assert.equal(r.escalated,false,q);assert.doesNotMatch(r.text,/Уточню этот вопрос у специалиста/)
+ }
+ assert.equal(JSON.stringify(c.interest),before)
+ for(const q of ['если я не подписал договор можно изменить сумму','мне не интересует машина','перезвоните завтра','интересует кредит'])assert.notEqual((await import('../public/autoloan.mjs')).contactIntent(q),'interest')
+})

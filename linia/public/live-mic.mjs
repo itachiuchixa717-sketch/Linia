@@ -1,3 +1,4 @@
+import {contactIntent} from './autoloan.mjs'
 import {createEndpoint} from './live-endpoint.mjs'
 // User-triggered, local-only push-to-talk. Raw microphone PCM never leaves this
 // loopback server and is not written to disk. Text follows the normal demo flow.
@@ -101,7 +102,7 @@ export function resolveRecognition(result, {readOnlyConsensus=()=>false}={}){
  const core=v=>normalized(v).replace(/^(?:(?:алло|здравствуйте|здрасте|добрый день|доброе утро|добрый вечер|привет|ну|э|эм|извините|простите|пожалуйста|скажите|подскажите) +)+/,'').replace(/ (?:пожалуйста|извините|простите)$/,'').trim()
  // A short, purely read-only identity question can be answered safely even when
  // one recognizer loses a greeting. No stored facts or customer decisions change.
- const identity=v=>/^(?:это кто|кто это|кто вы|вы кто|кто говорит|кто звонит|с кем говорю|с кем я говорю|вы откуда|откуда вы|откуда звоните|что за организация|что за компания|зачем звоните|почему звоните|почему мне звоните|зачем мне звоните|почему вы мне звоните|зачем вы звоните|по какому поводу звоните|по какому вопросу звоните)$/.test(core(v))
+ const identity=v=>contactIntent(v)==='identity'
  if(!text)return {kind:'empty'}
  if(!result.uncertain)return {kind:'accepted',text}
  if(alternate&&(normalized(text)===normalized(alternate)||(core(text)&&core(text)===core(alternate))))return {kind:'accepted',text:alternate.length>text.length?alternate:text}
