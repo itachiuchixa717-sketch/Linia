@@ -38,6 +38,34 @@ export function machineGreeting(text,recognition={},outgoing=false,turns=[]){
   if(!phrase||/не звон|не перезвон|уберите мой номер|не надо звон/.test(phrase))return false
   return /^(?:(?:здравствуйте|к сожалению|вы позвонили|внимание|в данный момент) )?(?:(?:набранный вами |вызываемый |данный )?абонент (?:временно |сейчас )?(?:недоступен|не доступен|не отвечает|находится вне зоны)|(?:вас приветствует |это |вы позвонили на )?(?:голосовая почта|голосовую почту|автоответчик)(?: абонента| оставьте|$)|(?:пожалуйста )?оставьте (?:ваше |свое |голосовое )?сообщение после (?:звукового )?сигнала|после (?:звукового )?сигнала (?:вы можете |пожалуйста )?остав(?:ьте|ить) (?:свое |голосовое )?сообщение)(?: |$)/.test(phrase)
 }
+// Incoming AudioSocket PCM is 8 kHz mono. A sustained rise may freeze
+// playback briefly, but only the recognizer may cancel a reply or change state.
+export function speechHold(){
+  let total=0,power=0,loud=0,quiet=0,armed=true,until=0,floor=100
+  return {
+    feed(pcm,now,playing){
+      for(let i=0;i<pcm.length;i+=2){
+        power+=pcm.readInt16LE(i)**2
+        if(++total<160)continue
+        const level=Math.sqrt(power/total)
+        total=power=0
+        if(level>Math.max(520,floor*3)){
+          loud++;quiet=0
+          if(loud===3&&armed){
+            armed=false
+            if(playing)until=now+160
+          }
+        }else{
+          loud=0
+          floor=.94*floor+.06*level
+          if(++quiet>=10)armed=true
+        }
+      }
+    },
+    held(now){return now<until},
+    release(){until=0}
+  }
+}
 export function voiceOnset(frame){
   let power=0
   for(let i=0;i<frame.length;i+=2)power+=frame.readInt16LE(i)**2
@@ -166,6 +194,7 @@ export function phoneBridge({port=4177,choose,planTurn=planNetworkTurn}={}){
     const call=current={state:'Подготовка голоса…',turns:[],test:!!test,interruptions:0}
     const turns=call.turns
     const listener=turnListener()
+    const hold=fast?speechHold():null
     const server=createServer()
     let socket,client,sendTimer,expiry,id,index=0,ready=false,playing=null,generation=0,chain=Promise.resolve()
     let remaining=Number.isInteger(limit)&&limit>0?limit:Infinity
@@ -250,6 +279,7 @@ export function phoneBridge({port=4177,choose,planTurn=planNetworkTurn}={}){
     call.stop=()=>end('Остановлено вручную')
     function interrupt(){
       listener.reset()
+      hold?.release()
       generation++
       thinking=false;lastActivity=Date.now()
       pendingModel?.abort()
@@ -274,11 +304,21 @@ export function phoneBridge({port=4177,choose,planTurn=planNetworkTurn}={}){
       const followup=liveStudio&&!clip?(r.diagnosis?'Теперь работает?':'Получилось?'):'Это помогло?'
       return isSolution(r)&&!r.answer.trim().endsWith('?')?r.answer+' '+followup:r.answer
     }
+    function answerParts(r,line){
+      const text=isSolution(r)&&feedback?r.answer:line
+      if(!liveStudio)return speechParts(text,quick||fast)
+      if(fast){
+        const pieces=speechParts(text,true)
+        // Start on a full meaningful sentence; keep short lead-ins connected.
+        if(pieces.length>1&&pieces[0].length>=20)return pieces
+      }
+      return dialogueParts(text)
+    }
     function previewFirst(text){
       const p=supportFeedback(text,turns,library)||plan(text,library,turns)
       if(!p.answer||p.doNotCall||p.status&& !p.confirmed||p.hold)return
       const r=refineReply(resolveDiagnosis(p,p),turns)
-      return dialogueParts(spokenAnswer(r,false))[0]
+      return answerParts(r,spokenAnswer(r,false))[0]
     }
     async function reply(text,recognition,receivedAt,candidate){
       const began=performance.now()
@@ -337,7 +377,7 @@ export function phoneBridge({port=4177,choose,planTurn=planNetworkTurn}={}){
         clip=recordings.get(key)
       }
       const line=spokenAnswer(r,clip)
-      const parts=clip?[clip]:liveStudio?dialogueParts(line):speechParts(solution&&feedback?r.answer:line,quick)
+      const parts=clip?[clip]:answerParts(r,line)
       if(clip&&!feedback&&line!==r.answer)parts.push('Это помогло?')
       if(solution&&feedback&&line!==r.answer)parts.push(Buffer.concat([gap,feedback]))
       const first=parts.shift()
@@ -381,6 +421,7 @@ export function phoneBridge({port=4177,choose,planTurn=planNetworkTurn}={}){
       if(type===3&&payload.length===1)return
       if(type!==16||!ready||!payload.length||payload.length%2)throw Error('Формат')
       // When VAD is unavailable let the recognizer distinguish words from loud noise.
+      hold?.feed(payload,performance.now(),!!playing&&!listener.paused)
       audio=Buffer.concat([audio,upsample(payload)])
       while(audio.length>=3200){
         const receivedAt=performance.now()-(audio.length-3200)/32
@@ -396,11 +437,12 @@ export function phoneBridge({port=4177,choose,planTurn=planNetworkTurn}={}){
           if(r.speech===null)call.filters.vad=false
           const action=listener.next(r,!!playing||thinking)
           const candidate=r.final?early.finish(r):null
-          if(!r.final&&liveStudio&&!recordings.size&&!thinking&&!between&&(!playing||turns.at(-1)?.route==='Приветствие')){
+          if(!r.final&&(liveStudio||fast&&!testCase)&&!r.uncertain&&!recordings.size&&!thinking&&!between&&(!playing||turns.at(-1)?.route==='Приветствие')){
             early.observe(r.text,previewFirst)
           }
-          if(action==='pause'){call.state='Слушаю собеседника';return}
+          if(action==='pause'){hold?.release();call.state='Слушаю собеседника';return}
           if(action==='continue'){
+            hold?.release()
             if(r.text&&!turns.at(-1)?.user)turns.at(-1).acknowledged=true
             call.state=playing?'Оператор отвечает':'Подбор ответа'
             return
@@ -409,7 +451,13 @@ export function phoneBridge({port=4177,choose,planTurn=planNetworkTurn}={}){
           // Noise alone must not cancel an in-flight response.
           if(r.final){
             heard=false
-            if(r.text)reply(r.text,r,receivedAt,candidate).catch(()=>end('Не удалось подготовить ответ'))
+            if(r.text){
+              const replyId=generation+1
+              reply(r.text,r,receivedAt,candidate).catch(()=>{
+                // A failed late render from a cancelled turn must not end the new turn.
+                if(current===call&&generation===replyId)end('Не удалось подготовить ответ')
+              })
+            }
           }
         }).catch(()=>end('Распознавание прервалось'))
       }
@@ -458,12 +506,14 @@ export function phoneBridge({port=4177,choose,planTurn=planNetworkTurn}={}){
           const now=performance.now()
           if(now<due)return
           if(!test&&!playing&&!thinking&&!heard&&Date.now()-lastActivity>(turns.at(-1)?.hold?45000:14000)){
-            promptSilence().catch(()=>end('Не удалось подготовить ответ'))
+            const promptId=generation+1
+            promptSilence().catch(()=>{if(current===call&&generation===promptId)end('Не удалось подготовить ответ')})
           }
           due=Math.max(due+20,now-20)
           if(s.writableLength>32000)return end('Канал занят')
           const frame=Buffer.alloc(320)
-          if(playing&&!listener.paused){
+          const audible=playing&&!listener.paused&&!hold?.held(now)
+          if(audible){
             if(!offset&&replyStarted!=null){
               turns.at(-1).responseMs=Math.round(performance.now()-replyStarted)
               replyStarted=undefined
@@ -477,7 +527,7 @@ export function phoneBridge({port=4177,choose,planTurn=planNetworkTurn}={}){
           }
           if(testWire){
             if(testWire.length>=256)return end('Учебный клиент отстаёт')
-            testWire.push(playing&&!listener.paused?testAnswer:0)
+            testWire.push(audible?testAnswer:0)
           }
           s.write(packet(16,frame))
           if(playing&&offset>=playing.length){
