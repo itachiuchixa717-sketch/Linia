@@ -1,0 +1,137 @@
+[
+  {
+    "case": "DEMO-CALL-001",
+    "turn": 2,
+    "synthetic_duration_s": 4.293,
+    "batch_ms": 6436.4,
+    "after_final_ms": 101.1,
+    "last_chunk_plus_final_ms": 161.4,
+    "chunk_max_ms": 1015.2,
+    "text_same": true,
+    "uncertain_same": true,
+    "batch": {
+      "ok": true,
+      "text": "нет теперь интересуют кека опять автомат можно купить и частного продавца",
+      "confidence": 0.858,
+      "uncertain": true,
+      "alternate": "",
+      "dual": false
+    },
+    "stream": {
+      "ok": true,
+      "text": "нет теперь интересуют кека опять автомат можно купить и частного продавца",
+      "confidence": 0.857,
+      "uncertain": true,
+      "alternate": "",
+      "dual": false
+    }
+  },
+  {
+    "case": "DEMO-CALL-001",
+    "turn": 4,
+    "synthetic_duration_s": 0.823,
+    "batch_ms": 2701.7,
+    "after_final_ms": 462.5,
+    "last_chunk_plus_final_ms": 462.8,
+    "chunk_max_ms": 2332.1,
+    "text_same": true,
+    "uncertain_same": true,
+    "batch": {
+      "ok": true,
+      "text": "а дальше",
+      "confidence": 0.61,
+      "uncertain": true,
+      "alternate": "",
+      "dual": false
+    },
+    "stream": {
+      "ok": true,
+      "text": "а дальше",
+      "confidence": 0.562,
+      "uncertain": true,
+      "alternate": "",
+      "dual": false
+    }
+  },
+  {
+    "case": "DEMO-CALL-001",
+    "turn": 6,
+    "synthetic_duration_s": 3.631,
+    "batch_ms": 7311.1,
+    "after_final_ms": 124.5,
+    "last_chunk_plus_final_ms": 124.7,
+    "chunk_max_ms": 1459.8,
+    "text_same": true,
+    "uncertain_same": true,
+    "batch": {
+      "ok": true,
+      "text": "если я ещё не подписал договор можно изменить сумму до подписанием",
+      "confidence": 0.865,
+      "uncertain": true,
+      "alternate": "",
+      "dual": false
+    },
+    "stream": {
+      "ok": true,
+      "text": "если я ещё не подписал договор можно изменить сумму до подписанием",
+      "confidence": 0.85,
+      "uncertain": true,
+      "alternate": "",
+      "dual": false
+    }
+  },
+  {
+    "case": "DEMO-CALL-002",
+    "turn": 2,
+    "synthetic_duration_s": 4.352,
+    "batch_ms": 4801.7,
+    "after_final_ms": 128.2,
+    "last_chunk_plus_final_ms": 303.1,
+    "chunk_max_ms": 983.5,
+    "text_same": true,
+    "uncertain_same": true,
+    "batch": {
+      "ok": true,
+      "text": "здравствуйте я уже купила машину какие документы для залога",
+      "confidence": 1.0,
+      "uncertain": false,
+      "alternate": "",
+      "dual": false
+    },
+    "stream": {
+      "ok": true,
+      "text": "здравствуйте я уже купила машину какие документы для залога",
+      "confidence": 1.0,
+      "uncertain": false,
+      "alternate": "",
+      "dual": false
+    }
+  },
+  {
+    "case": "DEMO-CALL-003",
+    "turn": 2,
+    "synthetic_duration_s": 4.275,
+    "batch_ms": 7271.3,
+    "after_final_ms": 75.1,
+    "last_chunk_plus_final_ms": 370.4,
+    "chunk_max_ms": 1015.7,
+    "text_same": true,
+    "uncertain_same": true,
+    "batch": {
+      "ok": true,
+      "text": "добрый день хочу частично погасить кредит чтобы платить меньше каждый месяц",
+      "confidence": 1.0,
+      "uncertain": false,
+      "alternate": "",
+      "dual": false
+    },
+    "stream": {
+      "ok": true,
+      "text": "добрый день хочу частично погасить кредит чтобы платить меньше каждый месяц",
+      "confidence": 1.0,
+      "uncertain": false,
+      "alternate": "",
+      "dual": false
+    }
+  }
+]
