@@ -78,15 +78,19 @@ export function dispatcher({choose,port,bridge=phoneBridge({choose}),folder=join
       const old=JSON.parse(readFileSync(path,'utf8'))
       if(!['jobs','blocked','results'].every(k=>Array.isArray(old[k])))throw Error()
       data=old
-      for(const row of data.results)if(row.destination&&!row.delivered)row.attempts=3
+      let recovered=false
+      for(const row of data.results)if(row.destination&&!row.delivered&&row.attempts!==3){
+        row.attempts=3;recovered=true
+      }
       for(const row of data.jobs)if(row.state==='active'){
-        row.state='unknown'
+        row.state='unknown';recovered=true
         data.notice='Во время звонка сервер был остановлен. Уточните итог в АТС. Повторного набора не будет.'
       }
       if(data.duty&&!data.duty.finished){
         closeDuty('Сервер перезапущен. Сверьте звонки с АТС и начните новую смену вручную.')
-        save()
+        recovered=true
       }
+      if(recovered)save()
     }
   }catch{storageError=true}
   const queued=()=>data.jobs.filter(x=>x.state==='waiting')
