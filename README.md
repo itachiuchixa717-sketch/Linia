@@ -4,6 +4,8 @@
 
 ## С чего начать
 
+**[Технический аудит и известные проблемы](handoff/KNOWN-ISSUES.md)** — фактические блокеры, доказательства, приоритеты и план следующего разработчика. Новая демонстрационная ветка: `dot/browser-demo-1223`.
+
 1. [MISSION.md](Dot-Brief/MISSION.md), [STATUS.md](STATUS.md), [cases.jsonl](Dot-Brief/cases.jsonl) — цель, текущие результаты и сценарии.
 2. [Инструкция передачи](handoff/READ-ME-FIRST.md), [START.md](START.md), [голосовой статус](Dot-Brief/VOICE-STATUS.md). В инструкции исходного архива путь `development/` соответствует корню этого Git-репозитория.
 3. Для просмотра Windows: Node.js 24 LTS, `linia/START-DEMO.cmd`. Без весов работает интерфейс/часть текстовой логики, не полноценный голосовой звонок. Тесты: `cd linia && node --test`.
