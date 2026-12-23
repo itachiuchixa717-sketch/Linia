@@ -141,12 +141,18 @@ $('newCrmCall').onclick=()=>{
 }
 async function loadDb(){try{const r=await fetch('/autoloan-db.json');if(!r.ok)throw Error('Учебная база недоступна');installDb(await r.text())}catch(e){$('dbStatus').textContent=e.message}}
 wireVoicePrepare({button:$('prepareVoice'),status:$('prepareStatus')})
-wireLiveMic({button:$('micButton'),manualButton:$('manualMic'),playButton:$('playMicReply'),status:$('micStatus'),readOnlyConsensus:(a,b)=>readOnlyConsensus(call,a,b,guide),onTiming:t=>{$('micTiming').textContent='Последняя реплика: ожидание тишины '+t.endpointMs+' мс · распознавание '+(t.asrMode==='stream'?'потоковое ':'пакетное ')+t.asrMs+' мс · решение '+t.decisionMs+' мс · первый синтез '+t.ttsMs+' мс · до запуска звука ~'+t.firstPlaybackMs+' мс.'},shouldContinue:()=>!!call&&!call.ended,beforeStart:()=>{
+wireLiveMic({button:$('micButton'),manualButton:$('manualMic'),playButton:$('playMicReply'),status:$('micStatus'),readOnlyConsensus:(a,b)=>readOnlyConsensus(call,a,b,guide),onTiming:t=>{$('micTiming').textContent='Последняя реплика: ожидание тишины '+t.endpointMs+' мс · распознавание '+(t.asrMode==='stream'?'потоковое ':'пакетное ')+t.asrMs+' мс · решение '+t.decisionMs+' мс · первый синтез '+t.ttsMs+' мс · до запуска звука ~'+t.firstPlaybackMs+' мс.'},shouldContinue:()=>!!call&&!call.ended,beforeStart:async()=>{
  if(!ready())throw Error('Методичка ещё загружается. Попробуйте через секунду.')
  if(!call||call.ended){
    call=db?startCrmCall($('crmClient').value,db,journal):startCall('DEMO-CALL-'+Date.now().toString(36).toUpperCase(),'Новый учебный клиент')
    render()
  }
+ // Only the explicit Start action reaches this hook. The backend checks the
+ // lifetime of existing workers and skips inference when they are already warm.
+ // Until it confirms readiness, wireLiveMic must not open the microphone.
+ $('micStatus').textContent='Подготавливаю локальные модели до начала разговора. Микрофон выключен; можно остановить.'
+ const prepared=await fetch('/live-prepare',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:new Uint8Array(0),signal:AbortSignal.timeout(100000)})
+ if(!prepared.ok||!(await prepared.json()).prepared)throw Error('Не удалось подготовить голосовые модели. Повторите запуск или используйте текст.')
 },onUncertain:({text,alternate})=>{if(call&&!call.ended){$('clientText').value=text;$('micRecovery').textContent='Варианты распознавания: '+text+(alternate?' / '+alternate:'')+'. Можно повторить голосом или исправить текст и отправить.'}},sendText:async text=>{
  if(!call||call.ended)throw Error('Сначала начните разговор по учебной карточке.')
  $('micRecovery').textContent='';$('clientText').value=''

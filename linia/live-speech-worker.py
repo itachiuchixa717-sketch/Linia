@@ -65,7 +65,10 @@ class ASRSession:
                 # Preserve global 16kHz -> 8kHz conversion phase across chunks.
                 samples=np.frombuffer(raw,dtype='<i2')[previous_samples%2::2].astype(np.float32)/32768
                 if len(samples): self.stream.accept_waveform(8000,samples)
-                while dual.is_ready(self.stream): dual.decode_stream(self.stream)
+                # Batch fallback retains the old feed-all, pad, finish, drain
+                # order; only streaming sessions decode prior to finalization.
+                if self.strict_dual:
+                    while dual.is_ready(self.stream): dual.decode_stream(self.stream)
             except Exception:
                 self.stream=None
                 if self.strict_dual: raise
