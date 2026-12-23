@@ -37,7 +37,7 @@ export function wireVoicePrepare({button,status,request=fetch}){
      if(!r.ok)throw Error('Локальные голосовые модели не готовы.')
      const data=await r.json()
      if(!data.prepared)throw Error('Подготовка не подтверждена.')
-     status.textContent='Голос подготовлен. Нажмите «Начать реплику», когда будете готовы. Через две минуты бездействия модели выгружаются.'
+     status.textContent='Голос подготовлен. Нажмите «Начать разговор», когда будете готовы. Через две минуты бездействия модели выгружаются.'
    }catch(e){status.textContent='Не удалось подготовить голос. Можно повторить или продолжить текстом.'}
    finally{preparing=false;button.disabled=false}
  })

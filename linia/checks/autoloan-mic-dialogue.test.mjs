@@ -31,3 +31,16 @@ test('introduction name is answered naturally and not stored as CRM fact',()=>{
  assert.match(read('autoloan-ui.mjs'),/beforeStart:/)
  assert.match(read('live-mic.mjs'),/Воспроизвести ответ/)
 })
+
+test('identity and call purpose handled in context instead of generic fallback',()=>{
+ const guide=parseGuide(read('autoloan-guide.json')),call=startCall('DEMO-CRM-001','Клиент А',{viewedModel:'Toyota Corolla',currentModel:'Toyota Corolla',history:[],preferences:[]})
+ const before=cardFor(call)
+ const answer=handleTurn(call,'говорю здравствуйте вы кто почему мне звоните',guide)
+ assert.match(answer.text,/виртуальный консультант/)
+ assert.match(answer.text,/Toyota Corolla/)
+ assert.match(answer.text,/не звоним вам извне/)
+ assert.deepEqual(cardFor(call),before)
+ assert.match(handleTurn(startCall(),'кто говорит',guide).text,/Чем могу помочь/)
+ assert.match(handleTurn(call,'не звоните мне больше',guide).text,/завершаю разговор/)
+ assert.equal(call.ended,true)
+})
