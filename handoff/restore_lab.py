@@ -56,6 +56,8 @@ SOURCES = {
     "vosk22": {
         "url": "https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip",
         "sha": None,
+        "observed_archive_sha": "961d5ff98a17f4aa6de69864d0aa71fa5bac682301d2b5d17a3f24c5c99a46d4",
+        "bytes": 46236750,
         "max_bytes": 64 * MIB,
         "max_unpacked": 140 * MIB,
         "dest": "vosk-model-small-ru-0.22",
@@ -259,6 +261,8 @@ def download(source, target):
         raise ValueError("download size does not match publisher")
     if source["sha"] is not None and h.hexdigest()!=source["sha"]:
         raise ValueError("publisher SHA-256 mismatch; asset not installed")
+    if source.get("observed_archive_sha") and h.hexdigest()!=source["observed_archive_sha"]:
+        raise ValueError("archive differs from verified 2026-12-23 vendor download")
     return n,h.hexdigest()
 
 def copy_limited(src,dst,expected):
