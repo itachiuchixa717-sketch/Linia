@@ -20,3 +20,14 @@ test('material disagreement never auto-commits, asks nonmodal spoken repeat',()=
  assert.equal(resolveRecognition({text:'заявка отклонена',uncertain:true}).kind,'clarify')
  assert.doesNotMatch(read('live-mic.mjs'),/window\.prompt\s*\(/)
 })
+
+test('introduction name is answered naturally and not stored as CRM fact',()=>{
+ const call=startCall(),before=cardFor(call)
+ const r=resolveRecognition({text:'алло здравствуйте меня зовут Андрей',alternate:'здравствуйте меня зовут андрей',uncertain:true})
+ assert.equal(r.kind,'accepted')
+ assert.equal(handleTurn(call,r.text,parseGuide(read('autoloan-guide.json'))).text,'Здравствуйте, Андрей! Я голосовой помощник «Линии». Чем могу помочь?')
+ assert.deepEqual(cardFor(call),before)
+ assert.doesNotMatch(JSON.stringify(cardFor(call)),/Андрей/)
+ assert.match(read('autoloan-ui.mjs'),/beforeStart:/)
+ assert.match(read('live-mic.mjs'),/Воспроизвести ответ/)
+})

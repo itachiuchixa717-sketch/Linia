@@ -24,7 +24,7 @@ export function resolveRecognition(result){
  if(alternate&&(normalized(text)===normalized(alternate)||(core(text)&&core(text)===core(alternate))))return {kind:'accepted',text:alternate.length>text.length?alternate:text}
  return {kind:'clarify',text,alternate,reply:'Извините, не совсем расслышал. Повторите, пожалуйста, этот вопрос.'}
 }
-export function wireLiveMic({button,status,sendText,onUncertain=()=>{}}){
+export function wireLiveMic({button,status,sendText,onUncertain=()=>{},beforeStart=()=>{}}){
   let recording=null,busy=false,player=null,pendingPlayback=false
   const message=text=>{status.textContent=text}
   button.textContent='🎙 Начать реплику'
@@ -72,6 +72,7 @@ export function wireLiveMic({button,status,sendText,onUncertain=()=>{}}){
     busy=true;button.disabled=true
     let stream,context
     try{
+      await beforeStart()
       if(!navigator.mediaDevices?.getUserMedia)throw Error('Микрофон недоступен в этом браузере')
       const capability=await fetch('/live-status',{cache:'no-store'}).then(r=>r.json())
       if(!capability.asr||!capability.tts)throw Error('Локальные Vosk или Silero не установлены; продолжите текстом')

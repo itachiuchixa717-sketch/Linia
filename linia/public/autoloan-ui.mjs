@@ -139,7 +139,13 @@ $('newCrmCall').onclick=()=>{
  call=startCrmCall($('crmClient').value,db,journal);$('savedStatus').textContent='';render();$('clientText').focus()
 }
 async function loadDb(){try{const r=await fetch('/autoloan-db.json');if(!r.ok)throw Error('Учебная база недоступна');installDb(await r.text())}catch(e){$('dbStatus').textContent=e.message}}
-wireLiveMic({button:$('micButton'),status:$('micStatus'),onUncertain:({text,alternate})=>{if(call&&!call.ended){$('clientText').value=text;$('micRecovery').textContent='Варианты распознавания: '+text+(alternate?' / '+alternate:'')+'. Можно повторить голосом или исправить текст и отправить.'}},sendText:async text=>{
+wireLiveMic({button:$('micButton'),status:$('micStatus'),beforeStart:()=>{
+ if(!ready())throw Error('Методичка ещё загружается. Попробуйте через секунду.')
+ if(!call||call.ended){
+   call=db?startCrmCall($('crmClient').value,db,journal):startCall('DEMO-CALL-'+Date.now().toString(36).toUpperCase(),'Новый учебный клиент')
+   render()
+ }
+},onUncertain:({text,alternate})=>{if(call&&!call.ended){$('clientText').value=text;$('micRecovery').textContent='Варианты распознавания: '+text+(alternate?' / '+alternate:'')+'. Можно повторить голосом или исправить текст и отправить.'}},sendText:async text=>{
  if(!call||call.ended)throw Error('Сначала начните разговор по учебной карточке.')
  $('micRecovery').textContent='';$('clientText').value=''
  const result=handleCrmTurn(call,text,guide)
