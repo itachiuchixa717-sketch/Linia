@@ -1,0 +1,133 @@
+{
+  "audioSha256": "c9adde8e0a5598ce9c1f4a74a31599e95b0bd00855aa351c7a6f4df88e32c0e8",
+  "workerSha256": "56fd0e6a9c117456d365b2417038adf04c617f5bcf8e3dd93db3f875a9674dbd",
+  "mode": "Offline CPU replay; not live call, no playback, no real data",
+  "runs": [
+    {
+      "requestedDual": false,
+      "runtime": {
+        "ready": true,
+        "vad": true,
+        "denoise": false,
+        "dual": false,
+        "focus": null,
+        "fast": false
+      },
+      "initMs": 1006,
+      "computeMs": 2483,
+      "turns": [
+        {
+          "tapeMs": 11700,
+          "text": "ведь не открывается на компьютере",
+          "final": true,
+          "speech": false,
+          "confidence": 0.871,
+          "uncertain": false,
+          "disagreement": false,
+          "dual": false,
+          "focus": null,
+          "trailingMs": 810
+        },
+        {
+          "tapeMs": 22300,
+          "text": "на телефон не работает через мобильный интернет",
+          "final": true,
+          "speech": false,
+          "confidence": 1.0,
+          "uncertain": false,
+          "disagreement": false,
+          "dual": false,
+          "focus": null,
+          "trailingMs": 730
+        },
+        {
+          "tapeMs": 34500,
+          "text": "подскочил телефона домашних эти сайт теперь не открывается и на телефоне",
+          "final": true,
+          "speech": false,
+          "confidence": 0.825,
+          "uncertain": false,
+          "disagreement": false,
+          "dual": false,
+          "focus": null,
+          "trailingMs": 900
+        },
+        {
+          "tapeMs": 45300,
+          "text": "другие сайтов домашней сети открываются",
+          "final": true,
+          "speech": false,
+          "confidence": 0.927,
+          "uncertain": false,
+          "disagreement": false,
+          "dual": false,
+          "focus": null,
+          "trailingMs": 1290
+        }
+      ]
+    },
+    {
+      "requestedDual": true,
+      "runtime": {
+        "ready": true,
+        "vad": true,
+        "denoise": false,
+        "dual": true,
+        "focus": null,
+        "fast": false
+      },
+      "initMs": 2988,
+      "computeMs": 6616,
+      "turns": [
+        {
+          "tapeMs": 11700,
+          "text": "сайт не открывается на компьютере",
+          "final": true,
+          "speech": false,
+          "confidence": 0.871,
+          "uncertain": true,
+          "disagreement": true,
+          "dual": true,
+          "focus": null,
+          "trailingMs": 810
+        },
+        {
+          "tapeMs": 22300,
+          "text": "на телефон не работает через мобильный интернет",
+          "final": true,
+          "speech": false,
+          "confidence": 1.0,
+          "uncertain": true,
+          "disagreement": true,
+          "dual": true,
+          "focus": null,
+          "trailingMs": 730
+        },
+        {
+          "tapeMs": 34500,
+          "text": "подключил телефон к домашней сети сайт теперь не открывается и на телефоне",
+          "final": true,
+          "speech": false,
+          "confidence": 0.825,
+          "uncertain": true,
+          "disagreement": true,
+          "dual": true,
+          "focus": null,
+          "trailingMs": 900
+        },
+        {
+          "tapeMs": 45300,
+          "text": "другие сайты в домашней сети открываются",
+          "final": true,
+          "speech": false,
+          "confidence": 0.927,
+          "uncertain": false,
+          "disagreement": true,
+          "dual": true,
+          "focus": null,
+          "trailingMs": 1290
+        }
+      ]
+    }
+  ]
+}
