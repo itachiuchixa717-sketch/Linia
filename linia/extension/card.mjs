@@ -62,12 +62,13 @@ export function card(action,origin,labels={},change=null){
     if(buttons.length===1&&new URL(form.action,location.href).origin===origin)return buttons[0]
   }
   const saveButton=findSave()
-  const view={callback:read(callback),canCallback:writable(callback)&&!!form&&callback.form===form&&!!read(key)&&form.contains(key),key:read(key).slice(0,100),name:read(name).slice(0,100),note:read(note).slice(0,1600),issue:read(issue).slice(0,1000),
+  const fullKey=read(key)
+  const view={callback:read(callback),canCallback:writable(callback)&&!!form&&callback.form===form&&!!read(key)&&form.contains(key),key:fullKey.slice(0,100),name:read(name).slice(0,100),note:read(note).slice(0,1600),issue:read(issue).slice(0,1000),
     status:status?.options[status.selectedIndex]?.text.trim()||'',options,missing,
     canNote:writable(note)&&['TEXTAREA','INPUT'].includes(note.tagName)&&note.value.length<=1600,canStatus:writable(status),canSave:!!saveButton}
   const scope=globalThis.__liniaPage??={stamp:0}
-  if(scope.url!==location.href||scope.name!==name||scope.key!==key||scope.note!==note||scope.status!==status||scope.callback!==callback||scope.saveButton!==saveButton||scope.data!==JSON.stringify(view)){
-    Object.assign(scope,{stamp:scope.stamp+1,url:location.href,name,key,note,status,callback,saveButton,data:JSON.stringify(view)})
+  if(scope.url!==location.href||scope.name!==name||scope.key!==key||scope.fullKey!==fullKey||scope.note!==note||scope.status!==status||scope.callback!==callback||scope.saveButton!==saveButton||scope.data!==JSON.stringify(view)){
+    Object.assign(scope,{stamp:scope.stamp+1,url:location.href,name,key,fullKey,note,status,callback,saveButton,data:JSON.stringify(view)})
   }
   view.stamp=scope.stamp
   if(action==='read')return view
@@ -100,7 +101,7 @@ export function card(action,origin,labels={},change=null){
     Object.getOwnPropertyDescriptor(type.prototype,'value').set.call(note,next)
     emit(note)
     if(!note.isConnected||note.value!==next||!status?.isConnected&&change.status||
-      location.href!==scope.url||name&&!name.isConnected||key&&!key.isConnected||read(name)!==view.name||read(key)!==view.key)
+      location.href!==scope.url||name&&!name.isConnected||key&&!key.isConnected||read(name)!==view.name||read(key)!==fullKey)
       return {error:'Комментарий мог измениться. Проверьте CRM, статус не заполнялся.'}
   }
   if(change.status){
@@ -112,7 +113,7 @@ export function card(action,origin,labels={},change=null){
   }
   if(change.callback){
     if(scope.url!==location.href||!callback.isConnected||!visible(callback)||callback.form!==form||!writable(callback)||
-       read(callback)!==view.callback||!key.isConnected||read(key)!==view.key||read(name)!==view.name)
+       read(callback)!==view.callback||!key.isConnected||read(key)!==fullKey||read(name)!==view.name)
       return {error:'Карточка изменилась. Перезвон не назначен. Проверьте уже внесённые изменения.'}
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(callback,change.callback)
     emit(callback)
@@ -120,7 +121,7 @@ export function card(action,origin,labels={},change=null){
   }
   if(change.save){
     if(saveButton!==findSave()||!writable(saveButton)||!form.isConnected||!form.checkValidity()||
-      scope.url!==location.href||read(key)!==view.key||read(name)!==view.name||
+      scope.url!==location.href||read(key)!==fullKey||read(name)!==view.name||
       next&&note.value!==next||change.status&&status.options[status.selectedIndex]!==chosen[0])
       return {error:'Поля могли измениться. Проверьте карточку и сохраните её вручную.'}
     saveButton.click()
