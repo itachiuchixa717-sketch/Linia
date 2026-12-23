@@ -1,8 +1,9 @@
+import {parseDemoDb,startCrmCall,handleCrmTurn,crmCardFor,recordSave} from './autoloan-crm.mjs'
 import {parseGuide,startCall,handleTurn,cardFor,saveLocalCard,chooseRecording} from './autoloan.mjs'
 import {demoCases} from './autoloan-cases.mjs'
 const $=id=>document.getElementById(id)
-const storage='linia-autoloan-education-journal-v3'
-let guide=[],call=null,journal=[]
+const storage='linia-autoloan-education-journal-v4'
+let guide=[],call=null,journal=[],db=null
 try{const cached=JSON.parse(localStorage.getItem(storage)||'[]');if(Array.isArray(cached))journal=cached.filter(x=>typeof x.id==='string'&&x.id.startsWith('DEMO-')&&x.loanApplicationCreated===false&&x.realContactScheduled===false)}catch{}
 const node=(tag,text,klass)=>{const element=document.createElement(tag);element.textContent=text;if(klass)element.className=klass;return element}
 const ready=()=>guide.length>0
@@ -10,7 +11,7 @@ function controls(){
   const active=!!call&&!call.ended
   $('clientText').disabled=!active;$('sendTurn').disabled=!active
   $('saveCall').disabled=!call
-  $('newCall').disabled=!ready();$('runCase').disabled=!ready();$('runAll').disabled=!ready()
+  $('newCall').disabled=!ready();$('newCrmCall').disabled=!ready()||!db;$('runCase').disabled=!ready();$('runAll').disabled=!ready()
 }
 function renderCard(card,target){
   target.replaceChildren()
@@ -25,6 +26,7 @@ function renderCard(card,target){
       node('h3','Карточка после звонка'),node('p','Просмотрено: '+card.currentCard.viewedModel+'; текущий интерес: '+card.currentCard.currentModel),
       node('p','Предпочтения: '+(card.currentCard.preferences.join('; ')||'Не указаны')),node('p','История: '+card.currentCard.history.join('; ')))
   }
+  if(card.actionLog?.length){target.append(node('h3','Действия оператора'));for(const a of card.actionLog)target.append(node('p',a.order+'. '+a.action+' · '+a.detail))}
   const details=node('details','');details.append(node('summary','Со слов клиента'),node('p',card.facts.join('\n')||'Пока ничего'));target.append(details)
 }
 function render(){
@@ -36,7 +38,7 @@ function render(){
       li.append(node('small',turn.speaker==='client'?'Клиент':'Виртуальный оператор'+(turn.source?' · '+turn.source:'')),node('p',turn.text))
       $('dialogue').append(li)
     }
-    renderCard(cardFor(call),$('cardPreview'))
+    renderCard(crmCardFor(call),$('cardPreview'))
   }
   $('journal').replaceChildren()
   if(!journal.length)$('journal').append(node('p','Карточек пока нет.'))
@@ -51,7 +53,8 @@ function render(){
 function save(){
   if(!call)return
   call.ended=true
-  journal=saveLocalCard(journal,cardFor(call,{finish:true}))
+  recordSave(call)
+  journal=saveLocalCard(journal,crmCardFor(call,{finish:true}))
   try{localStorage.setItem(storage,JSON.stringify(journal));$('savedStatus').textContent='Учебная карточка обновлена в локальном журнале.'}
   catch{$('savedStatus').textContent='Карточка готова, но браузер не разрешил постоянное сохранение. Скачайте JSON.'}
   render()
@@ -94,7 +97,7 @@ $('newCall').onclick=()=>{
 }
 $('clientForm').onsubmit=e=>{
   e.preventDefault()
-  try{handleTurn(call,$('clientText').value,guide);$('clientText').value='';if(call.ended)save();else render()}
+  try{handleCrmTurn(call,$('clientText').value,guide);$('clientText').value='';if(call.ended)save();else render()}
   catch(err){$('callStatus').textContent=err.message}
 }
 $('saveCall').onclick=save
@@ -122,4 +125,17 @@ async function loadRecordings(){
 }
 void loadRecordings()
 
-render();void defaultGuide()
+function installDb(text){
+ db=parseDemoDb(text);$('crmClient').replaceChildren()
+ for(const c of db.clients){const o=node('option',c.id+' · '+c.currentModel);o.value=c.id;$('crmClient').append(o)}
+ $('dbStatus').textContent=db.clients.length+' учебных клиентов · '+db.vehicles.length+' моделей. Данные не реальные.'
+ $('catalogPreview').textContent=db.vehicles.map(v=>v.model+' · '+v.kind+' · '+v.gear+' · '+v.equipment).join('\n')
+ controls()
+}
+$('dbFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>100000)throw Error('Размер файла превышает 100 КБ.');installDb(await f.text())}catch(err){$('dbStatus').textContent=err.message}}
+$('newCrmCall').onclick=()=>{
+ if(call&&!call.ended)save()
+ call=startCrmCall($('crmClient').value,db,journal);$('savedStatus').textContent='';render();$('clientText').focus()
+}
+async function loadDb(){try{const r=await fetch('/autoloan-db.json');if(!r.ok)throw Error('Учебная база недоступна');installDb(await r.text())}catch(e){$('dbStatus').textContent=e.message}}
+render();void defaultGuide();void loadDb()

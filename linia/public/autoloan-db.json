@@ -1,0 +1,65 @@
+{
+  "classification": "Синтетическая учебная база; не реальные клиенты и не дилерский ассортимент",
+  "clients": [
+    {
+      "id": "DEMO-CRM-001",
+      "name": "Клиент А · учебный",
+      "viewedModel": "Toyota Corolla",
+      "currentModel": "Toyota Corolla",
+      "history": [
+        "Посмотрел Toyota Corolla на сайте. Звонков ещё не было."
+      ],
+      "preferences": []
+    },
+    {
+      "id": "DEMO-CRM-002",
+      "name": "Клиент Б · учебный",
+      "viewedModel": "Lada Vesta",
+      "currentModel": "Lada Vesta",
+      "history": [
+        "Просматривал Lada Vesta на сайте, сообщений не отправлял."
+      ],
+      "preferences": []
+    },
+    {
+      "id": "DEMO-CRM-003",
+      "name": "Клиент В · учебный",
+      "viewedModel": "Hyundai Solaris",
+      "currentModel": "Hyundai Solaris",
+      "history": [
+        "Открывал страницу Hyundai Solaris; ранее уточнял порядок покупки."
+      ],
+      "preferences": []
+    }
+  ],
+  "vehicles": [
+    {
+      "model": "Toyota Corolla",
+      "kind": "Седан",
+      "gear": "Автоматическая",
+      "equipment": "Кондиционер, камера заднего вида",
+      "availability": "Учебная карточка: проверить наличие вручную"
+    },
+    {
+      "model": "Kia K5",
+      "kind": "Седан",
+      "gear": "Автоматическая",
+      "equipment": "Климат-контроль, парктроник",
+      "availability": "Учебная карточка: проверить наличие вручную"
+    },
+    {
+      "model": "Lada Vesta",
+      "kind": "Седан",
+      "gear": "Механическая",
+      "equipment": "Кондиционер, подогрев сидений",
+      "availability": "Учебная карточка: проверить наличие вручную"
+    },
+    {
+      "model": "Hyundai Solaris",
+      "kind": "Седан",
+      "gear": "Автоматическая",
+      "equipment": "Кондиционер, подогрев сидений",
+      "availability": "Учебная карточка: проверить наличие вручную"
+    }
+  ]
+}
