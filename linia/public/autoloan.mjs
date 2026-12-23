@@ -1,0 +1,118 @@
+// Isolated fictional auto-loan support exercise. No real accounts, actions,
+// network services, payment, eligibility checks or individual loan advice.
+export const GUIDE_LABEL='Учебная методичка · автокредиты'
+export const greeting='Здравствуйте! Вы обратились в учебную службу поддержки по автокредитам. Я виртуальный оператор. Чем могу помочь?'
+const fallback='В учебной методичке нет подтверждённого ответа. Я не буду придумывать условия или решение и отмечу вопрос для специалиста.'
+const safeNext='Передать вопрос специалисту для ручной проверки.'
+const norm=v=>String(v||'').toLowerCase().replaceAll('ё','е').replace(/[^а-яa-z0-9]+/g,' ').trim()
+const stop=new Set(['что','как','для','мне','меня','можно','нужно','скажите','подскажите','какие','какой','свой','могу','хочу','когда','кредит','заявка'])
+const terms=v=>new Set(norm(v).split(' ').filter(x=>x.length>=4&&!stop.has(x)).map(x=>x.slice(0,5)))
+const contains=(query,phrase)=>(' '+query+' ').includes(' '+phrase+' ')
+export function redactDemo(text) {
+  return String(text??'').replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi,'[скрыто]')
+    .replace(/\+?\d(?:[\s().-]*\d){5,}/g,'[скрыто]')
+    .replace(/(?:паспорт|снилс|инн|код|номер заявки)\s*[:№]?\s*(?:[а-яa-z]+-?)?\d[а-яa-z0-9 -]{2,}/gi,'[скрыто]')
+    .slice(0,1000)
+}
+export function parseGuide(source) {
+  if(typeof source!=='string'||source.length>100_000)throw Error('Максимальный размер методички: 100 КБ.')
+  let rows
+  try{rows=JSON.parse(source)}catch{throw Error('Методичка должна быть массивом JSON. Скачайте учебный пример.')}
+  if(!Array.isArray(rows)||!rows.length||rows.length>100)throw Error('Нужно 1–100 пунктов методички.')
+  const ids=new Set()
+  return rows.map(({id,topic,phrases,answer,nextStep,followup}={})=>{
+    if(typeof id!=='string'||!/^FAQ-[A-Z0-9-]{1,24}$/.test(id)||ids.has(id)||
+      typeof topic!=='string'||!topic.trim()||topic.length>100||
+      !Array.isArray(phrases)||!phrases.length||phrases.length>24||phrases.some(p=>typeof p!=='string'||!norm(p)||p.length>100)||
+      typeof answer!=='string'||!answer.trim()||answer.length>500||
+      typeof nextStep!=='string'||!nextStep.trim()||nextStep.length>220||
+      (followup!==undefined&&(typeof followup!=='string'||!followup.trim()||followup.length>300)))throw Error('Некорректный пункт FAQ; проверьте id, topic, phrases, answer и nextStep.')
+    // Imported factual guidance remains an explicitly fictional demonstration;
+    // block unsafe requests/claims rather than publishing a financing offer.
+    if(/(?:\d+(?:[.,]\d+)?\s*%|гарантиру(?:ем|ю)|\bодобрен\b|одобрение гарантировано|переведите деньги|сообщите (?:код|номер|паспорт))/i.test(answer+' '+nextStep+' '+(followup||'')))throw Error('Учебная методичка не должна содержать ставок, гарантий и инструкций по переводам или передаче персональных данных.')
+    ids.add(id)
+    return {id,topic:topic.trim(),phrases:phrases.map(norm),answer:answer.trim(),nextStep:nextStep.trim(),followup:followup?.trim()||'Я отмечу следующий шаг в учебной карточке для специалиста.'}
+  })
+}
+export function matchGuide(text,guide) {
+  const clean=norm(text), q=terms(clean)
+  if(!clean)return null
+  const hits=guide.map(item=>{
+    let score=0
+    for(const phrase of item.phrases){
+      const p=terms(phrase),common=[...p].filter(x=>q.has(x)).length
+      if(contains(clean,phrase))score=Math.max(score,10+Math.min(3,phrase.split(' ').length))
+      else if(common>=2&&common>=Math.ceil(p.size*.75))score=Math.max(score,common)
+    }
+    return {item,score}
+  }).filter(x=>x.score).sort((a,b)=>b.score-a.score)
+  if(!hits.length)return null
+  if(hits[1]&&hits[0].score-hits[1].score<=1)return {ambiguity:[hits[0].item.topic,hits[1].item.topic]}
+  return hits[0].item
+}
+const reply=(text,source=null,action='',escalated=false)=>({speaker:'operator',text,source,action,escalated})
+export function startCall(caseId='DEMO-CALL-001',name='Учебный клиент') {
+  if(!/^DEMO-[A-Z0-9-]{1,50}$/.test(caseId))throw Error('Используйте идентификатор DEMO-…')
+  return {caseId,name:redactDemo(name).slice(0,80),turns:[reply(greeting)],topics:[],unresolved:[],lastFAQ:null,escalated:false,ended:false}
+}
+export function handleTurn(call,text,guide) {
+  if(call.ended)throw Error('Разговор завершён.')
+  const original=String(text).trim()
+  if(!original||original.length>1000)throw Error('Введите реплику до 1000 символов.')
+  const input=redactDemo(original), q=norm(input)
+  call.turns.push({speaker:'client',text:input})
+  let result
+  if(/^(?:до свидания|спасибо|на этом все|всего доброго|спасибо до свидания|благодарю)$/.test(q)){
+    result=reply('Спасибо за обращение. Я сохранил учебный итог разговора. Всего доброго!',null,'Завершить учебный разговор.')
+    call.ended=true
+  }else if(/(?:скину|отправлю|вот|назову) (?:паспорт|снилс|код|номер)|скрыто/.test(q)){
+    result=reply('Не передавайте паспортные данные, коды и личные номера. Здесь только учебные обращения. Для проверки реальной информации нужен защищённый официальный канал.',null,safeNext,true)
+  }else if(/(?:перевед(?:ите|у)|оплат(?:ите|ить|а)|оформ(?:ите|ить)|подайте|подпиш(?:ите|у|у)) (?:заявку|кредит|деньги|платеж|платежи|договор)|(?:куда|на какой счет) переводить/.test(q)){
+    result=reply('Я не оформляю кредит, не принимаю платежи и не выполняю финансовых действий. В этой демонстрации доступна только консультация по учебной методичке.',null,safeNext,true)
+  }else if(/^(?:а дальше|что дальше|а что дальше|какой следующий шаг|следующий шаг|и что теперь|что теперь|а потом)$/.test(q)&&call.lastFAQ){
+    result=reply(call.lastFAQ.followup,call.lastFAQ.id,call.lastFAQ.nextStep,true)
+  }else if(/^(?:повторите|еще раз|не расслышал|не расслышала)$/.test(q)){
+    const prev=call.turns.findLast(x=>x.speaker==='operator')
+    result=reply(prev.text,prev.source,prev.action,prev.escalated)
+  }else{
+    const hit=matchGuide(input,guide)
+    if(hit?.ambiguity){
+      result=reply('Уточните, пожалуйста: '+hit.ambiguity.join(' или ')+'?',null,'Уточнить тему обращения.')
+    }else if(hit){
+      call.lastFAQ=hit
+      if(!call.topics.some(x=>x.id===hit.id))call.topics.push({id:hit.id,topic:hit.topic,nextStep:hit.nextStep})
+      result=reply(hit.answer,hit.id,hit.nextStep,true)
+    }else{
+      call.unresolved.push(input)
+      result=reply(fallback,null,safeNext,true)
+    }
+  }
+  if(result.escalated)call.escalated=true
+  call.turns.push(result)
+  return result
+}
+export function cardFor(call,{finish=false}={}) {
+  const sources=call.topics.map(({id,topic})=>({id,topic}))
+  const actions=[...new Set(call.topics.map(x=>x.nextStep))]
+  if(call.unresolved.length)actions.push(safeNext)
+  if(call.escalated&&!actions.length)actions.push(safeNext)
+  return {
+    id:call.caseId,
+    client:call.name,
+    mode:'УЧЕБНАЯ CRM • не реальная заявка',
+    status:finish||call.ended?(call.escalated?'Требуется сотрудник':'Учебный разговор завершён'):'В работе',
+    topic:sources.map(x=>x.topic).join('; ')||'Тема уточняется',
+    facts:call.turns.filter(t=>t.speaker==='client').map(t=>'Со слов клиента: '+t.text),
+    summary:sources.length?'Обсуждались: '+sources.map(x=>x.topic).join('; ')+'.'+(call.unresolved.length?' Не найден ответ на '+call.unresolved.length+' вопрос(а).':''):'Тема не подтверждена методичкой; требуется уточнение.',
+    sources,
+    unresolved:call.unresolved.slice(),
+    nextAction:actions.join(' ')||'Завершить учебную карточку.',
+    loanApplicationCreated:false,
+    realContactScheduled:false
+  }
+}
+export function saveLocalCard(journal,card) {
+  if(!card.id.startsWith('DEMO-')||card.loanApplicationCreated!==false||card.realContactScheduled!==false)
+    throw Error('Разрешены только учебные карточки.')
+  return [card,...journal.filter(x=>x.id!==card.id)].slice(0,100)
+}

@@ -61,7 +61,7 @@ async function options(){
     return [...local,...(await r.json()).models.map(m=>m.name).filter(m=>!m.includes('cloud'))]
   }catch{return local}
 }
-const staticFiles={'/':['index.html','text/html'],'/style.css':['style.css','text/css'],'/app.mjs':['app.mjs','text/javascript'],'/engine.mjs':['engine.mjs','text/javascript'],'/demo':['demo.html','text/html'],'/demo.mjs':['demo.mjs','text/javascript']}
+const staticFiles={'/':['index.html','text/html'],'/style.css':['style.css','text/css'],'/app.mjs':['app.mjs','text/javascript'],'/engine.mjs':['engine.mjs','text/javascript'],'/demo':['demo.html','text/html'],'/demo.mjs':['demo.mjs','text/javascript'],'/autoloan':['autoloan.html','text/html'],'/autoloan.mjs':['autoloan.mjs','text/javascript'],'/autoloan-ui.mjs':['autoloan-ui.mjs','text/javascript'],'/autoloan-cases.mjs':['autoloan-cases.mjs','text/javascript'],'/autoloan-guide.json':['autoloan-guide.json','application/json']}
 let cloudBusy=false
 const server=createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store')

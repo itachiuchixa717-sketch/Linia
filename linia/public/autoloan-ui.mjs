@@ -1,0 +1,98 @@
+import {parseGuide,startCall,handleTurn,cardFor,saveLocalCard} from './autoloan.mjs'
+import {demoCases} from './autoloan-cases.mjs'
+const $=id=>document.getElementById(id)
+const storage='linia-autoloan-education-journal-v1'
+let guide=[],call=null,journal=[]
+try{const cached=JSON.parse(localStorage.getItem(storage)||'[]');if(Array.isArray(cached))journal=cached.filter(x=>typeof x.id==='string'&&x.id.startsWith('DEMO-')&&x.loanApplicationCreated===false&&x.realContactScheduled===false)}catch{}
+const node=(tag,text,klass)=>{const element=document.createElement(tag);element.textContent=text;if(klass)element.className=klass;return element}
+const ready=()=>guide.length>0
+function controls(){
+  const active=!!call&&!call.ended
+  $('clientText').disabled=!active;$('sendTurn').disabled=!active
+  $('saveCall').disabled=!call
+  $('newCall').disabled=!ready();$('runCase').disabled=!ready();$('runAll').disabled=!ready()
+}
+function renderCard(card,target){
+  target.replaceChildren()
+  for(const [label,value] of [
+    ['Номер',card.id],['Клиент',card.client],['Тип',card.mode],['Статус',card.status],['Тема',card.topic],['Итог',card.summary],
+    ['Источники методички',card.sources.map(x=>x.id+' · '+x.topic).join('; ')||'Нет подтверждённых пунктов'],
+    ['Следующее действие',card.nextAction],['Неотвеченные вопросы',card.unresolved.join('; ')||'Нет'],
+    ['Заявка на кредит создана','Нет'],['Реальная связь запланирована','Нет']
+  ]){target.append(node('h3',label),node('p',value))}
+  const details=node('details','');details.append(node('summary','Со слов клиента'),node('p',card.facts.join('\n')||'Пока ничего'));target.append(details)
+}
+function render(){
+  $('dialogue').replaceChildren()
+  if(call){
+    $('callStatus').textContent=call.ended?'Учебный звонок завершён':'Учебный входящий звонок · '+call.caseId
+    for(const turn of call.turns){
+      const li=node('li','',turn.speaker==='client'?'bubble client':'bubble')
+      li.append(node('small',turn.speaker==='client'?'Клиент':'Виртуальный оператор'+(turn.source?' · '+turn.source:'')),node('p',turn.text))
+      $('dialogue').append(li)
+    }
+    renderCard(cardFor(call),$('cardPreview'))
+  }
+  $('journal').replaceChildren()
+  if(!journal.length)$('journal').append(node('p','Карточек пока нет.'))
+  for(const card of journal){
+    const details=node('details','')
+    details.append(node('summary',card.id+' · '+card.topic+' · '+card.status))
+    const content=node('div','');renderCard(card,content);details.append(content);$('journal').append(details)
+  }
+  controls()
+}
+function save(){
+  if(!call)return
+  call.ended=true
+  journal=saveLocalCard(journal,cardFor(call,{finish:true}))
+  try{localStorage.setItem(storage,JSON.stringify(journal));$('savedStatus').textContent='Учебная карточка обновлена в локальном журнале.'}
+  catch{$('savedStatus').textContent='Карточка готова, но браузер не разрешил постоянное сохранение. Скачайте JSON.'}
+  render()
+}
+function setGuide(text,label){
+  const next=parseGuide(text)
+  if(call&&!call.ended)throw Error('Сначала завершите текущий разговор.')
+  guide=next
+  $('guideStatus').textContent=label+' · '+guide.length+' пунктов • только учебный режим'
+  $('guidePreview').textContent=guide.map(x=>x.id+' · '+x.topic+'\n'+x.answer+'\nСледующий шаг: '+x.nextStep).join('\n\n')
+  controls()
+}
+async function defaultGuide(){
+  try{const response=await fetch('/autoloan-guide.json');if(!response.ok)throw Error('Методичка недоступна');setGuide(await response.text(),'Загружена исходная вымышленная методичка')}
+  catch(e){$('guideStatus').textContent=e.message}
+}
+$('defaultGuide').onclick=()=>void defaultGuide()
+$('guideFile').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return
+  try{if(file.size>100000)throw Error('Максимальный размер файла: 100 КБ.');setGuide(await file.text(),'Загружена пользовательская учебная методичка')}
+  catch(err){$('guideStatus').textContent='Не загружено: '+err.message}
+  e.target.value=''
+}
+for(const c of demoCases){const option=node('option',c.label);option.value=c.caseId;$('caseChoice').append(option)}
+function runCase(c){
+  if(call&&!call.ended)save()
+  call=startCall(c.caseId,c.name)
+  for(const line of c.lines)handleTurn(call,line,guide)
+  save()
+}
+$('runCase').onclick=()=>runCase(demoCases.find(c=>c.caseId===$('caseChoice').value))
+$('runAll').onclick=()=>{for(const c of demoCases)runCase(c)}
+$('newCall').onclick=()=>{
+  if(call&&!call.ended&&!confirm('Завершить текущий учебный разговор и создать новый?'))return
+  if(call&&!call.ended)save()
+  call=startCall('DEMO-CALL-'+Date.now().toString(36).toUpperCase(),'Новый учебный клиент')
+  $('savedStatus').textContent=''
+  render();$('clientText').focus()
+}
+$('clientForm').onsubmit=e=>{
+  e.preventDefault()
+  try{handleTurn(call,$('clientText').value,guide);$('clientText').value='';if(call.ended)save();else render()}
+  catch(err){$('callStatus').textContent=err.message}
+}
+$('saveCall').onclick=save
+$('exportCards').onclick=()=>{
+  const url=URL.createObjectURL(new Blob([JSON.stringify(journal,null,2)],{type:'application/json'}))
+  const link=document.createElement('a');link.href=url;link.download='linia-autoloan-demo-cards.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
+}
+render();void defaultGuide()

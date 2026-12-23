@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Линия · Автокредиты · учебная CRM</title>
+<link rel="stylesheet" href="/style.css"><script type="module" src="/autoloan-ui.mjs"></script></head>
+<body><main class="wrap stack">
+<div class="title"><div><h1>Линия · автокредиты</h1><p>Учебная симуляция входящего звонка и заполнения CRM. Не реальный банк, не кредитная консультация.</p></div><a href="/">Назад к «Линии»</a></div>
+<article class="stack">
+<h2>1. Учебная методичка</h2>
+<p>Шесть правил по вопросам автокредита. Ответы определяются по загруженной методичке и репликам; неизвестные вопросы передаются сотруднику. Никаких ставок, реальных заявок, платежей или персональных данных.</p>
+<div class="row"><label>Загрузить свой учебный JSON<input type="file" id="guideFile" accept=".json,application/json"></label><button id="defaultGuide">Загрузить исходный пример</button><a href="/autoloan-guide.json" download="autoloan-guide.json">Скачать пример</a></div>
+<small id="guideStatus" role="status">Загрузка…</small><details><summary>Посмотреть методичку</summary><pre id="guidePreview"></pre></details>
+</article>
+<div class="halves"><article class="stack"><h2>2. Входящий учебный звонок</h2>
+<p id="callStatus" role="status">Ожидание. Выберите готовый сценарий или задайте собственный вопрос.</p>
+<div class="row"><label>Сценарий<select id="caseChoice"></select></label><button class="primary" id="runCase">Запустить сценарий</button><button id="runAll">Прогнать все три</button></div>
+<button id="newCall">Новый разговор с произвольными репликами</button>
+<ol id="dialogue" class="stack" aria-label="Диалог"></ol>
+<form id="clientForm" class="row"><input id="clientText" maxlength="1000" placeholder="Напишите от лица учебного клиента" aria-label="Реплика клиента" disabled required><button id="sendTurn" type="submit" class="primary" disabled>Отправить</button></form>
+<button id="saveCall" class="primary" disabled>Завершить и записать в учебную CRM</button>
+</article>
+<article class="stack"><h2>3. Автоматически заполненная карточка</h2><p>Ниже — текущий итог обращения. Запись локальная, не заявка на автокредит.</p><div id="cardPreview"></div><small id="savedStatus" role="status"></small></article></div>
+<article class="stack"><h2>4. Журнал учебной CRM</h2><p>Данные хранятся только в этом браузере. Повторный запуск того же сценария обновляет его карточку, а не дублирует запись.</p><button id="exportCards">Скачать карточки JSON</button><div id="journal"></div></article>
+</main></body></html>
