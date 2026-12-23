@@ -69,3 +69,19 @@ export function crmCardFor(call,options={}){
 export function recordSave(call){
  if(call.actionLog&&!call.actionLog.some(x=>x.action==='CRM_SAVE'))append(call,'CRM_SAVE','Карточка подготовлена к сохранению в локальный журнал.')
 }
+
+// Resolve disagreement by testing both interpretations on isolated copies.
+// Only equivalent, non-escalated, read-only answers qualify. No real turn is
+// applied while checking; material edits, cancellations and dates stay guarded.
+export function readOnlyConsensus(call,a,b,guide){
+ if(!call||call.ended||!a||!b)return false
+ try{
+   const safePattern=/(?:\b[0-9]+\b|не |нет |отмен|закры|перезвон|позвон|запиш|запис|отмет|измен|выбрал|поменял|теперь|подпис|оплат|платеж|платёж|сумм|ставк|адрес|номер|паспорт|завтра|сегодня)/iu
+   if(safePattern.test(a)||safePattern.test(b))return false
+   const x=structuredClone(call),y=structuredClone(call)
+   const before=JSON.stringify({...call,turns:[],actionLog:[]})
+   const r1=handleCrmTurn(x,a,guide),r2=handleCrmTurn(y,b,guide)
+   const clean=z=>JSON.stringify({...z,turns:[],actionLog:[]})
+   return !!r1.text&&!r1.escalated&&!r2.escalated&&!r1.action&&!r2.action&&r1.text===r2.text&&r1.source===r2.source&&clean(x)===before&&clean(y)===before
+ }catch{return false}
+}

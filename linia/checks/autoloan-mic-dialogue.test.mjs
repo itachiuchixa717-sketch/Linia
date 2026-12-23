@@ -44,3 +44,14 @@ test('identity and call purpose handled in context instead of generic fallback',
  assert.match(handleTurn(call,'не звоните мне больше',guide).text,/не беспокою/)
  assert.equal(call.ended,true)
 })
+
+test('uncertain identity question replies directly for small-talk paraphrases and polite fillers',()=>{
+ const guide=parseGuide(read('autoloan-guide.json'))
+ for(const [text,alternate] of [['извините кто это','простите кто звонит'],['кто это',''],['подскажите кто вы','скажите с кем я говорю'],['это кто','кто это']]){
+  const r=resolveRecognition({text,alternate,uncertain:true});assert.equal(r.kind,'accepted',text)
+  const call=startCall(),before=cardFor(call)
+  assert.match(handleTurn(call,r.text,guide).text,/виртуальный консультант/)
+  assert.deepEqual(cardFor(call),before)
+ }
+ for(const [text,alternate] of [['извините кто это','больше не звоните'],['кто это','теперь интересует Kia K5'],['кто это','в пятницу после шести']])assert.equal(resolveRecognition({text,alternate,uncertain:true}).kind,'clarify')
+})

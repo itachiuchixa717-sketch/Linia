@@ -32,3 +32,15 @@ test('new imported database row actually changes response; invalid personal data
  modified.clients[0].name='person@example.com'
  assert.throws(()=>parseDemoDb(JSON.stringify(modified)),/Некорректная/)
 })
+
+test('consensus evaluates harmless paraphrases on isolated CRM state and rejects material alternative', async()=>{
+ const {readOnlyConsensus}=await import('../public/autoloan-crm.mjs')
+ const {startCall,parseGuide}=await import('../public/autoloan.mjs')
+ const {readFileSync}=await import('node:fs')
+ const guide=parseGuide(readFileSync(new URL('../public/autoloan-guide.json',import.meta.url),'utf8'))
+ const call=startCall();const before=JSON.stringify(call)
+ assert.equal(readOnlyConsensus(call,'скажите кто вы','вы кто',guide),true)
+ assert.equal(readOnlyConsensus(call,'кто это','не звоните мне',guide),false)
+ assert.equal(readOnlyConsensus(call,'теперь интересует Kia K5','теперь интересует Toyota Corolla',guide),false)
+ assert.equal(JSON.stringify(call),before)
+})

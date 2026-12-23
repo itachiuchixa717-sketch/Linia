@@ -37,8 +37,9 @@ export function createEndpoint({
       const part=block.length<=remaining?block:block.slice(0,remaining)
       blocks.push(part);remaining-=part.length
     }
+    const silenceMs=reason==='silence'?Math.round(silence/sampleRate*1000):0
     reset()
-    return {type:'utterance',blocks,reason}
+    return {type:'utterance',blocks,reason,silenceMs}
   }
   function push(input){
     if(!(input instanceof Float32Array)||!input.length||input.length>maxBlock)throw Error('invalid PCM block')

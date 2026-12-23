@@ -1,5 +1,5 @@
 import {wireLiveMic,wireVoicePrepare} from './live-mic.mjs'
-import {parseDemoDb,startCrmCall,handleCrmTurn,crmCardFor,recordSave} from './autoloan-crm.mjs'
+import {parseDemoDb,startCrmCall,handleCrmTurn,crmCardFor,recordSave,readOnlyConsensus} from './autoloan-crm.mjs'
 import {parseGuide,startCall,handleTurn,cardFor,saveLocalCard,chooseRecording} from './autoloan.mjs'
 import {demoCases} from './autoloan-cases.mjs'
 const $=id=>document.getElementById(id)
@@ -141,7 +141,7 @@ $('newCrmCall').onclick=()=>{
 }
 async function loadDb(){try{const r=await fetch('/autoloan-db.json');if(!r.ok)throw Error('Учебная база недоступна');installDb(await r.text())}catch(e){$('dbStatus').textContent=e.message}}
 wireVoicePrepare({button:$('prepareVoice'),status:$('prepareStatus')})
-wireLiveMic({button:$('micButton'),manualButton:$('manualMic'),playButton:$('playMicReply'),status:$('micStatus'),shouldContinue:()=>!!call&&!call.ended,beforeStart:()=>{
+wireLiveMic({button:$('micButton'),manualButton:$('manualMic'),playButton:$('playMicReply'),status:$('micStatus'),readOnlyConsensus:(a,b)=>readOnlyConsensus(call,a,b,guide),onTiming:t=>{$('micTiming').textContent='Последняя реплика: ожидание тишины '+t.endpointMs+' мс · распознавание '+t.asrMs+' мс · решение '+t.decisionMs+' мс · первый синтез '+t.ttsMs+' мс · до запуска звука ~'+t.firstPlaybackMs+' мс.'},shouldContinue:()=>!!call&&!call.ended,beforeStart:()=>{
  if(!ready())throw Error('Методичка ещё загружается. Попробуйте через секунду.')
  if(!call||call.ended){
    call=db?startCrmCall($('crmClient').value,db,journal):startCall('DEMO-CALL-'+Date.now().toString(36).toUpperCase(),'Новый учебный клиент')

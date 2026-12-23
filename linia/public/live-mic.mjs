@@ -16,13 +16,18 @@ export function resamplePCM(blocks,sourceRate,targetRate=16000){
   return out
 }
 // ASR outputs that differ only by a leading greeting/filler are equivalent.
-export function resolveRecognition(result){
+export function resolveRecognition(result, {readOnlyConsensus=()=>false}={}){
  const text=String(result?.text||'').trim(),alternate=String(result?.alternate||'').trim()
  const normalized=v=>v.toLowerCase().replaceAll('ё','е').replace(/[^а-яa-z0-9]+/g,' ').trim()
- const core=v=>normalized(v).replace(/^(?:(?:алло|здравствуйте|здрасте|добрый день|доброе утро|добрый вечер|привет|ну|э|эм) +)+/,'').trim()
+ const core=v=>normalized(v).replace(/^(?:(?:алло|здравствуйте|здрасте|добрый день|доброе утро|добрый вечер|привет|ну|э|эм|извините|простите|пожалуйста|скажите|подскажите) +)+/,'').replace(/ (?:пожалуйста|извините|простите)$/,'').trim()
+ // A short, purely read-only identity question can be answered safely even when
+ // one recognizer loses a greeting. No stored facts or customer decisions change.
+ const identity=v=>/^(?:это кто|кто это|кто вы|вы кто|кто говорит|кто звонит|с кем говорю|с кем я говорю|вы откуда|откуда вы|откуда звоните|что за организация|что за компания|зачем звоните|почему звоните|почему мне звоните|зачем мне звоните|почему вы мне звоните|зачем вы звоните|по какому поводу звоните|по какому вопросу звоните)$/.test(core(v))
  if(!text)return {kind:'empty'}
  if(!result.uncertain)return {kind:'accepted',text}
  if(alternate&&(normalized(text)===normalized(alternate)||(core(text)&&core(text)===core(alternate))))return {kind:'accepted',text:alternate.length>text.length?alternate:text}
+ if(identity(text)&&(!alternate||identity(alternate)))return {kind:'accepted',text}
+ if(alternate&&readOnlyConsensus(text,alternate))return {kind:'accepted',text}
  return {kind:'clarify',text,alternate,reply:'Извините, не совсем расслышал. Повторите, пожалуйста, этот вопрос.'}
 }
 // Split only at a natural sentence boundary; avoid short standalone greetings,
@@ -64,7 +69,7 @@ export function wireVoicePrepare({button,status,request=fetch}){
    finally{preparing=false;button.disabled=false}
  })
 }
-export function wireLiveMic({button,status,sendText,onUncertain=()=>{},beforeStart=()=>{},shouldContinue=()=>true,manualButton,playButton}){
+export function wireLiveMic({button,status,sendText,onUncertain=()=>{},beforeStart=()=>{},shouldContinue=()=>true,manualButton,playButton,readOnlyConsensus=()=>false,onTiming=()=>{}}){
  let mode=null,phase='idle',generation=0,recording=null,player=null,objectUrl=null,controller=null
  const message=text=>{status.textContent=text}
  function controls(){
@@ -103,7 +108,7 @@ export function wireLiveMic({button,status,sendText,onUncertain=()=>{},beforeSta
   if(mode==='continuous'&&shouldContinue()){await capture(id)}
   else stop('Реплика завершена. Микрофон выключен.')
  }
- async function speak(reply,id){
+ async function speak(reply,id,timing){
   if(!current(id))return
   if(typeof reply!=='string'||!reply.trim()){await continueListening(id);return}
   phaseTo('processing','Готовлю локальный ответ…')
@@ -112,7 +117,9 @@ export function wireLiveMic({button,status,sendText,onUncertain=()=>{},beforeSta
    if(!response.ok)throw Error('Ответ есть в чате, озвучивание недоступно.')
    return response.blob()
   }
+  const ttsStarted=performance.now()
   const prepared=await prepareReplySpeech(reply,synthesize,()=>current(id))
+  if(timing)timing.ttsMs=Math.round(performance.now()-ttsStarted)
   if(!current(id))return
   async function playPart(blob,next){
    if(!current(id))return
@@ -130,15 +137,16 @@ export function wireLiveMic({button,status,sendText,onUncertain=()=>{},beforeSta
    }
    player.onerror=()=>{if(current(id))stop('Звук недоступен. Ответ остался в чате.')}
    phaseTo('speaking','Оператор отвечает. Микрофон выключен.')
-   try{await player.play()}
+   try{await player.play();if(timing){onTiming({...timing,firstPlaybackMs:Math.round(timing.endpointMs+performance.now()-timing.identifiedAt)});timing=null}}
    catch{if(current(id))phaseTo('waiting-play','Нажмите «Воспроизвести ответ». Микрофон выключен.')}
   }
   await playPart(prepared.audio,prepared.next)
  }
- async function processTurn(r,blocks){
+ async function processTurn(r,blocks,endpointMs=0){
   const id=r.id
   if(recording!==r||!current(id))return
   phaseTo('processing','Распознаю локально. Микрофон выключен.')
+  const timing={endpointMs,identifiedAt:performance.now()}
   const pcm=resamplePCM(blocks,r.rate)
   // All raw audio is discarded locally before awaiting recognition.
   blocks.length=0;r.blocks.length=0
@@ -147,17 +155,22 @@ export function wireLiveMic({button,status,sendText,onUncertain=()=>{},beforeSta
   try{
    if(pcm.length<4000){if(mode==='continuous')await continueListening(id);else stop('Реплика слишком короткая.');return}
    controller=new AbortController()
+   const asrStarted=performance.now()
    const recognized=await fetch('/live-asr',{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:pcm,signal:AbortSignal.any([controller.signal,AbortSignal.timeout(60000)])})
    if(!recognized.ok)throw Error('Распознавание недоступно')
    const result=await recognized.json()
+   timing.asrMs=Math.round(performance.now()-asrStarted)
    if(!current(id))return
-   const resolved=resolveRecognition(result)
+   const decisionStarted=performance.now()
+   const resolved=resolveRecognition(result,{readOnlyConsensus})
    let reply
    if(resolved.kind==='empty'){reply='Не расслышал вас. Повторите, пожалуйста.'}
    else if(resolved.kind==='clarify'){onUncertain(resolved);reply=resolved.reply}
    else{message('Распознано: '+resolved.text);reply=await sendText(resolved.text)}
+   timing.decisionMs=Math.round(performance.now()-decisionStarted)
+   timing.recognition=resolved.kind
    if(!current(id))return
-   await speak(reply,id)
+   await speak(reply,id,timing)
   }catch(error){if(current(id))stop(error.message||'Локальный звук недоступен. Продолжите текстом.')}
  }
  async function capture(id){
@@ -174,7 +187,7 @@ export function wireLiveMic({button,status,sendText,onUncertain=()=>{},beforeSta
    const source=context.createMediaStreamSource(stream),processor=context.createScriptProcessor(4096,1,1),mute=context.createGain()
    mute.gain.value=0
    const rate=context.sampleRate
-   const endpoint=mode==='continuous'?createEndpoint({sampleRate:rate}):null
+   const endpoint=mode==='continuous'?createEndpoint({sampleRate:rate,endSilenceMs:550}):null
    const r=recording={id,stream,context,source,processor,rate,blocks:[],samples:0,endpoint}
    processor.onaudioprocess=e=>{
     if(recording!==r||!current(id)||phase!=='listening')return
@@ -182,7 +195,7 @@ export function wireLiveMic({button,status,sendText,onUncertain=()=>{},beforeSta
     if(endpoint){
      const event=endpoint.push(input)
      if(event?.type==='speech')message('Слушаю… Ответ начнётся после паузы.')
-     else if(event?.type==='utterance')void processTurn(r,event.blocks)
+     else if(event?.type==='utterance')void processTurn(r,event.blocks,event.silenceMs||0)
      else if(event?.type==='timeout')stop('Не услышал речь. Разговор остановлен, микрофон выключен.')
     }else{
      const remaining=rate*MAX_SECONDS-r.samples
