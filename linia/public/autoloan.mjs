@@ -31,7 +31,7 @@ export function parseGuide(source) {
     // block unsafe requests/claims rather than publishing a financing offer.
     if(/(?:\d+(?:[.,]\d+)?\s*%|гарантиру(?:ем|ю)|\bодобрен\b|одобрение гарантировано|переведите деньги|сообщите (?:код|номер|паспорт))/i.test(answer+' '+nextStep+' '+(followup||'')))throw Error('Учебная методичка не должна содержать ставок, гарантий и инструкций по переводам или передаче персональных данных.')
     ids.add(id)
-    return {id,topic:topic.trim(),phrases:phrases.map(norm),answer:answer.trim(),nextStep:nextStep.trim(),followup:followup?.trim()||'Я отмечу следующий шаг в учебной карточке для специалиста.',sourceUrl:typeof sourceUrl==='string'&&sourceUrl.startsWith('https://www.tbank.ru/')?sourceUrl:null,sourceDate:typeof sourceDate==='string'?sourceDate:null}
+    return {id,topic:topic.trim(),phrases:phrases.map(norm),answer:answer.trim(),nextStep:nextStep.trim(),followup:followup?.trim()||'Я отмечу следующий шаг в учебной карточке для специалиста.',sourceUrl:typeof sourceUrl==='string'&&['https://www.tbank.ru/','https://helpdesk.bitrix24.ru/open/','https://www.bitrix24.ru/journal/','https://www.retailcrm.ru/blog/'].some(prefix=>sourceUrl.startsWith(prefix))?sourceUrl:null,sourceDate:typeof sourceDate==='string'?sourceDate:null}
   })
 }
 // Local semantic features for built-in guide topics; no generative model or network.
@@ -99,15 +99,47 @@ export function handleTurn(call,text,guide) {
   if(!original||original.length>1000)throw Error('Введите реплику до 1000 символов.')
   const input=redactDemo(original), q=norm(input)
   const intro=/^(?:(?:алло|здравствуйте|здрасте|добрый день|доброе утро|добрый вечер|привет) )*меня зовут ([а-я]{2,30})$/.exec(q)
-  const identity=/(?:^| )(?:вы кто|кто вы|кто это|кто говорит|с кем говорю|с кем я говорю|что за организация|почему звоните|почему мне звоните|зачем звоните|зачем вы звоните|почему вы мне звоните|зачем мне звоните|откуда звоните|по какому поводу звоните|по какому вопросу звоните)(?: |$)/.test(q)
-  const stopRequest=/(?:^| )(?:не звоните|перестаньте звонить|не надо звонить|не хочу разговаривать|прекратите разговор|закончим разговор)(?: |$)/.test(q)
-  const smallTalk=identity||stopRequest||!!intro||/^(?:(?:алло|здравствуйте|здрасте|добрый день|доброе утро|добрый вечер|привет|да) )*(?:меня слышно|вы меня слышите|слышно меня|вы слышите меня|слышите меня|слышно|алло)$/.test(q)||/^(?:алло|здравствуйте|здрасте|добрый день|доброе утро|добрый вечер|привет)$/.test(q)
+  const identity=/(?:^| )(?:вы кто|кто вы|кто это|кто говорит|с кем говорю|с кем я говорю|что за организация|почему звоните|почему мне звоните|зачем звоните|зачем вы звоните|почему вы мне звоните|зачем мне звоните|откуда звоните|по какому поводу звоните|по какому вопросу звоните|откуда мой номер|откуда у вас мой номер|что вам нужно|что вы хотите)(?: |$)/.test(q)
+  const stopRequest=/(?:^| )(?:не звоните|перестаньте звонить|не надо звонить|больше не звоните|не хочу разговаривать|прекратите разговор|закончим разговор|удалите мой номер)(?: |$)/.test(q)
+  const noInterest=/(?:^| )(?:мне не интересно|мне неинтересно|мне это не нужно|больше не интересует|уже не актуально|уже неактуально|автомобиль больше не нужен|машину больше не ищу|я не заинтересован|я не заинтересована)(?: |$)/.test(q)&&!/(?:теперь интересует|другой автомобил|другую машин|но хочу|но интересует)/.test(q)
+  const badTime=/(?:поздно.*звон|звон.*поздно|рано.*звон|звон.*рано|сейчас неудобно|неудобно говорить|сейчас не могу говорить|я занят(?:а)?|я на работе|не до разговора|не могу сейчас|не время для разговора)/.test(q)
+  const reschedule=/(?:перезвоните|позвоните позже|позвоните завтра|давайте позже|давайте в другое время|поговорим позже|свяжитесь позже)/.test(q)
+  // Capture only explicit, bounded time preferences, never create a real callback.
+  const day=/(?:^| )(завтра|послезавтра|сегодня|на следующей неделе|в выходные|в понедельник|во вторник|в среду|в четверг|в пятницу|в субботу|в воскресенье|утром|днем|вечером|после обеда|до обеда)(?: |$)/.exec(q)?.[1]
+  const hour=/(?:^| )(в|после|до) ([01]?\d|2[0-3])(?:[: ]([0-5]\d))?(?: |$)/.exec(q)
+  const period=/(?:^| )(утром|днем|вечером|после обеда|до обеда)(?: |$)/.exec(q)?.[1]
+  const wordsHour=/(?:^| )(в|после|до) (семь|восемь|девять|десять|одиннадцать|двенадцать|час|два|три|четыре|пять|шесть)(?: |$)/.exec(q)
+  const time=hour?hour[1]+' '+hour[2]+(hour[3]?':'+hour[3]:''):wordsHour?wordsHour[1]+' '+wordsHour[2]:''
+  const timing=[...new Set([day,period,time].filter(Boolean))].join(' ')
+  const explicitTiming=!!timing&&(reschedule||badTime||call.awaitingTime===true)
+  const smallTalk=identity||stopRequest||noInterest||badTime||reschedule||explicitTiming||!!intro||/^(?:(?:алло|здравствуйте|здрасте|добрый день|доброе утро|добрый вечер|привет|да) )*(?:меня слышно|вы меня слышите|слышно меня|вы слышите меня|слышите меня|слышно|алло)$/.test(q)||/^(?:алло|здравствуйте|здрасте|добрый день|доброе утро|добрый вечер|привет)$/.test(q)
   call.turns.push({speaker:'client',text:input,...(smallTalk?{smallTalk:true}:{})})
   if(smallTalk){
-    if(stopRequest){call.ended=true;const r=reply('Хорошо, завершаю разговор. Всего доброго!');call.turns.push(r);return r}
+    const remember=(preference,next)=>{
+      call.contactPreference={preference,nextAction:next}
+      if(call.interest&&!call.interest.preferences.includes(preference))call.interest.preferences.push(preference)
+      call.awaitingTime=false;call.ended=true
+    }
+    if(stopRequest||noInterest){
+      const preference=stopRequest?'Не связываться по этому обращению':'Клиент сообщил, что интерес неактуален'
+      remember(preference,'Завершить учебное обращение без повторного контакта.')
+      const r=reply(stopRequest?'Понял вас, больше не беспокою. Всего доброго!':'Понял, спасибо, что уточнили. Не буду отвлекать. Хорошего дня!')
+      call.turns.push(r);return r
+    }
+    if(explicitTiming){
+      remember('Удобное время: '+timing,'Зафиксировать предпочтительное время в учебной карточке; реальный звонок не назначен.')
+      const r=reply('Хорошо, отмечу, что вам удобнее '+timing+'. Спасибо, что подсказали. Хорошего дня!')
+      call.turns.push(r);return r
+    }
+    if(badTime||reschedule){
+      call.awaitingTime=true
+      const r=reply('Извините, что побеспокоил в неудобное время. '+(call.interest?.currentModel&&/(?:поздно.*звон|звон.*поздно|рано.*звон|звон.*рано)/.test(q)?'Я консультант «АвтоЛинии», хотел уточнить ваш интерес к '+call.interest.currentModel+'. ':'')+'Когда вам было бы удобно поговорить?')
+      call.turns.push(r);return r
+    }
     if(identity){
-      const model=call.interest?.currentModel
-      const r=reply('Здравствуйте! Я виртуальный консультант «Линии» по автомобилям. '+(model?'Уточняю, актуален ли ваш интерес к '+model+'. Это учебный разговор, мы не звоним вам извне.':'Это учебный разговор, внешнего звонка нет. Чем могу помочь?'))
+      const model=call.interest?.currentModel,viewed=call.interest?.viewedModel
+      const context=viewed?(viewed===model?'Вижу, вы ранее интересовались '+viewed+' на нашем учебном сайте. Подскажите, поиск автомобиля ещё актуален?':'Вижу, вы ранее смотрели '+viewed+', а сейчас интересуетесь '+model+'. Вы всё ещё рассматриваете этот вариант?'):'Подскажите, какой автомобиль вы рассматриваете или с чем вам помочь?'
+      const r=reply('Добрый день! Я виртуальный консультант компании «АвтоЛиния». '+context)
       call.turns.push(r);return r
     }
     const r=reply(intro?'Здравствуйте, '+intro[1][0].toUpperCase()+intro[1].slice(1)+'! Я голосовой помощник «Линии». Чем могу помочь?':'Да, вас хорошо слышно. Чем могу помочь?')
@@ -158,17 +190,19 @@ export function handleTurn(call,text,guide) {
 export function cardFor(call,{finish=false}={}) {
   const sources=call.topics.map(({id,topic,sourceUrl,sourceDate})=>({id,topic,sourceUrl,sourceDate}))
   const actions=[...new Set(call.topics.map(x=>x.nextStep))]
+  if(call.contactPreference)actions.push(call.contactPreference.nextAction)
   if(call.unresolved.length)actions.push(safeNext)
   if(call.escalated&&!actions.length)actions.push(safeNext)
   return {
     id:call.caseId,
     client:call.name,
     ...(call.prior?{previousCard:call.prior,currentCard:call.interest}:{}),
+    ...(call.contactPreference?{contactPreference:call.contactPreference.preference}:{}),
     mode:'УЧЕБНАЯ CRM • не реальная заявка',
     status:finish||call.ended?(call.escalated?'Требуется сотрудник':'Учебный разговор завершён'):'В работе',
-    topic:sources.map(x=>x.topic).join('; ')||'Тема уточняется',
+    topic:sources.map(x=>x.topic).join('; ')||(call.contactPreference?'Предпочтение связи':'Тема уточняется'),
     facts:call.turns.filter(t=>t.speaker==='client'&&!t.smallTalk).map(t=>'Со слов клиента: '+t.text),
-    summary:sources.length?'Обсуждались: '+sources.map(x=>x.topic).join('; ')+'.'+(call.unresolved.length?' Не найден ответ на '+call.unresolved.length+' вопрос(а).':''):'Тема не подтверждена методичкой; требуется уточнение.',
+    summary:sources.length?'Обсуждались: '+sources.map(x=>x.topic).join('; ')+'.'+(call.unresolved.length?' Не найден ответ на '+call.unresolved.length+' вопрос(а).':''):(call.contactPreference?'Клиент сообщил предпочтение: '+call.contactPreference.preference+'.':'Тема не подтверждена методичкой; требуется уточнение.'),
     sources,
     unresolved:call.unresolved.slice(),
     nextAction:actions.join(' ')||'Завершить учебную карточку.',

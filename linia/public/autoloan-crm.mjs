@@ -34,9 +34,9 @@ export function handleCrmTurn(call,text,guide){
  if(call.ended)throw Error('Разговор завершён.')
  const input=redactDemo(String(text).trim()),q=norm(input)
  if(!input||input.length>1000)throw Error('Введите реплику до 1000 символов.')
- const before=JSON.stringify(call.interest)
+ const before=JSON.stringify(call.interest),beforeContact=call.contactPreference?.preference
  // Address vehicle info requests only from the loaded catalog, not real dealership stock.
- if(/(?:расскажите|какая коробка|какое оснащение|какая комплектация|какого типа|что есть|в наличии|есть ли|проверить наличие)/.test(q)&&!/(?:оформите|оплатите|скрыто|досрочн|залог|частного продавца)/.test(q)){
+ if(/(?:расскажите|какая коробка|какое оснащение|какая комплектация|какого типа|что есть|в наличии|есть ли|проверить наличие)/.test(q)&&!/(?:оформите|оплатите|скрыто|досрочн|залог|частного продавца|не звоните|перестаньте звонить|неудобно|поздно.*звон|мне неинтересно|я занят|перезвоните)/.test(q)){
   const model=call.catalog.find(v=>q.includes(norm(v.model)))||(!/(?:kia|toyota|hyundai|lada|киа|тойота|хендай|лада)/.test(q)?call.catalog.find(v=>v.model===call.interest.currentModel):null)
   call.turns.push({speaker:'client',text:input})
   let reply
@@ -56,7 +56,8 @@ export function handleCrmTurn(call,text,guide){
   const r={speaker:'operator',text:'Отметил ваш интерес к '+call.interest.currentModel+' и запрос на уточнение у продавца.',source:null,action:call.localNext,escalated:false};call.turns.push(r);return r
  }
  const result=handleTurn(call,text,guide)
- if(JSON.stringify(call.interest)!==before)append(call,'CRM_UPDATE','Текущий интерес: '+call.interest.currentModel+'; сохранена история предыдущего просмотра.')
+ if(JSON.stringify(call.interest)!==before&&call.contactPreference?.preference===beforeContact)append(call,'CRM_UPDATE','Текущий интерес: '+call.interest.currentModel+'; сохранена история предыдущего просмотра.')
+ if(call.contactPreference?.preference&&call.contactPreference.preference!==beforeContact)append(call,'CRM_CONTACT_PREFERENCE',call.contactPreference.preference)
  if(result.source)append(call,'FAQ_LOOKUP',result.source)
  return result
 }

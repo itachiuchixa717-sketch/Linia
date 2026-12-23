@@ -22,6 +22,7 @@ function renderCard(card,target){
     ['Следующее действие',card.nextAction],['Неотвеченные вопросы',card.unresolved.join('; ')||'Нет'],
     ['Заявка на кредит создана','Нет'],['Реальная связь запланирована','Нет']
   ]){target.append(node('h3',label),node('p',value))}
+  if(card.contactPreference)target.append(node('h3','Предпочтение связи'),node('p',card.contactPreference))
   if(card.previousCard&&card.currentCard){
     target.append(node('h3','Карточка до звонка'),node('p','Просмотрено: '+card.previousCard.viewedModel+'; текущий интерес: '+card.previousCard.currentModel),
       node('h3','Карточка после звонка'),node('p','Просмотрено: '+card.currentCard.viewedModel+'; текущий интерес: '+card.currentCard.currentModel),
